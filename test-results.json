@@ -1,0 +1,166 @@
+{
+ "results": [
+  {
+   "name": "T1 Producer creates batch B1 (100 kg)",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T2 Producer dispatches B1 to collection center",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T3 Collection center confirms receipt",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T4 Lab records PASS test",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T5 CTAB publishes approved bodies",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T6 Approved body issues organic certificate",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T7 Collection center dispatches to packager",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T8 Packager confirms receipt",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T9 Packager creates lot L1 (95 kg from 100 kg)",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T10 Consumer verification returns trusted=true",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N16 Revoked certificate makes product untrusted",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N1 Lab cannot create a batch (role check)",
+   "pass": true,
+   "note": "ACCESS_DENIED: LabMSP cannot perform this action"
+  },
+  {
+   "name": "N2 Unapproved body cannot issue certificate",
+   "pass": true,
+   "note": "NOT_APPROVED: certification body not approved by CTAB for this scheme"
+  },
+  {
+   "name": "N3 Duplicate batch ID rejected",
+   "pass": true,
+   "note": "EXISTS: batch B1"
+  },
+  {
+   "name": "N4 Non-owner cannot dispatch batch",
+   "pass": true,
+   "note": "ACCESS_DENIED: caller is not the current custodian"
+  },
+  {
+   "name": "N5 Mass balance: 80 kg lot from 50 kg input (mixing/dilution)",
+   "pass": true,
+   "note": "MASS_BALANCE: packaged quantity exceeds input quantity (possible adulteration)"
+  },
+  {
+   "name": "N6 Over-draw: 60 kg used from 50 kg batch",
+   "pass": true,
+   "note": "INVALID: batch B2 has insufficient stock"
+  },
+  {
+   "name": "N7 Wrong receiver cannot confirm receipt",
+   "pass": true,
+   "note": "ACCESS_DENIED: caller is not the designated receiver"
+  },
+  {
+   "name": "N8 Batch that failed lab test cannot be packaged",
+   "pass": true,
+   "note": "BLOCKED: batch B2 has not passed laboratory testing"
+  },
+  {
+   "name": "N9 Duplicate batch input rejected",
+   "pass": true,
+   "note": "DUPLICATE: batch B3 appears more than once"
+  },
+  {
+   "name": "N10 Untested batch cannot be packaged",
+   "pass": true,
+   "note": "BLOCKED: batch B4 has not passed laboratory testing"
+  },
+  {
+   "name": "N11 Zero quantity transfer rejected",
+   "pass": true,
+   "note": "INVALID: quantityKg must be > 0"
+  },
+  {
+   "name": "N12 Negative quantity transfer rejected",
+   "pass": true,
+   "note": "INVALID: quantityKg must be > 0"
+  },
+  {
+   "name": "N13 Partial quantity transfer rejected",
+   "pass": true,
+   "note": "INVALID: transfer must cover the full remaining asset quantity"
+  },
+  {
+   "name": "N14 Excess received quantity rejected",
+   "pass": true,
+   "note": "INVALID: received quantity exceeds dispatched quantity"
+  },
+  {
+   "name": "N15 Short received quantity rejected",
+   "pass": true,
+   "note": "INVALID: accepted quantity must match dispatched quantity"
+  },
+  {
+   "name": "T13 Rejected transfer preserves producer ownership",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T14 Producer can dispatch after rejected transfer",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T15 Valid transfer accepted after rejection",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T11 Recall of B1 propagates to lot L1",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T12 Recalled lot no longer \"trusted\"",
+   "pass": true,
+   "note": "ok"
+  }
+ ],
+ "pass": 31,
+ "total": 31,
+ "invocations": 32,
+ "stateReads": 74,
+ "stateWrites": 42,
+ "meanMs": 0.466,
+ "p95Ms": 1.33
+}

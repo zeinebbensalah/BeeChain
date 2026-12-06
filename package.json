@@ -1,0 +1,20 @@
+{
+  "name": "beechain",
+  "version": "1.0.0",
+  "description": "Tunisian honey traceability using Hyperledger Fabric",
+  "main": "lib/beechain.js",
+  "scripts": {
+    "test": "node test/scenario.js",
+    "start": "fabric-chaincode-node start"
+  },
+  "keywords": [
+    "blockchain",
+    "hyperledger-fabric",
+    "honey-traceability"
+  ],
+  "license": "ISC",
+  "dependencies": {
+    "fabric-contract-api": "^2.5.8",
+    "fabric-shim": "^2.5.8"
+  }
+}
