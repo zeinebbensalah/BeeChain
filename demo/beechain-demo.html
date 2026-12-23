@@ -37,7 +37,7 @@ input,select{width:100%;padding:6px 8px;border:1px solid var(--bd);border-radius
 .flag{padding:8px;border-radius:8px;font-size:13px;text-align:center}.flag.t{background:rgba(46,125,50,.15);color:var(--ok)}.flag.f{background:rgba(198,40,40,.15);color:var(--bad)}
 .row{display:flex;gap:8px}.row>*{flex:1}.full{grid-column:1/-1}
 </style></head><body>
-<header><div><h1>🐝 BeeChain — Tunisian honey traceability</h1><small>Demo: the ledger is simulated in this browser page (not a real blockchain).</small></div>
+<header><div><h1>🐝 BeeChain — Tunisian honey traceability</h1><small>Demo: the page runs the real smart contract (lib/beechain.js) on a ledger simulated in the browser, not on a real network.</small></div>
 <div><button class="btn" id="demo">Load demo scenario</button> <button class="btn alt" id="reset">Reset</button></div></header>
 <main>
 <section><h2>1 · Act as a participant</h2><div class="roles" id="roles"></div>
@@ -48,44 +48,65 @@ input,select{width:100%;padding:6px 8px;border:1px solid var(--bd);border-radius
 <div class="row"><input id="qr" placeholder="Lot ID from QR code, e.g. L1"><button class="btn" id="ver" style="flex:0 0 auto">Verify</button></div><div id="vres"></div>
 <h2 style="margin-top:14px">Blockchain <button class="btn alt" id="chk" style="float:right;padding:2px 10px">Verify chain</button></h2><div id="chain" class="meta"></div><div class="blocks" id="blocks"></div></section>
 </main>
+<!-- The page runs the real smart contract, lib/beechain.js. These few lines stand in for the Node.js parts it needs. -->
+<script>
+window.module={exports:{}};
+window.require=()=>({Contract:class{}});
+window.Buffer={from:v=>{const t=String(v??'');return{length:t.length,toString:()=>t}}};
+</script>
+<script src="../lib/beechain.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const ROLES={producer:['Beekeeper','producer1'],collection:['Collection center','collect1'],lab:['Laboratory','lab1'],cert:['Certification body','certbody1'],ctab:['CTAB','ctab'],packager:['Packager','packager1'],logistics:['Logistics','logistics1'],retailer:['Retailer','retailer1'],insspa:['INSSPA','insspa']};
 const HOLD=['producer','collection','packager','logistics','retailer'];
-let S,role='producer',sel=null,chain=[];
-const fresh=()=>{S={assets:{},ev:[],ctab:null};chain=[];sel=null};fresh();
+const MSP={producer:'ProducerMSP',collection:'CollectionMSP',lab:'LabMSP',cert:'CertBodyMSP',ctab:'CTABMSP',packager:'PackagerMSP',logistics:'LogisticsMSP',retailer:'RetailerMSP',insspa:'INSSPAMSP'};
+let S,state,seq,role='producer',sel=null,chain=[];
+const fresh=()=>{state=new Map();seq=0;S={assets:{},ev:[]};chain=[];sel=null};fresh();
 const now=()=>new Date().toISOString().slice(0,10);
-const E=(c,m)=>{throw new Error(c+': '+m)};
-const num=(v,n)=>{v=Number(v);if(!(v>0))E('INVALID',n+' must be > 0');return v};
-const asset=id=>S.assets[id]||E('NOT_FOUND','asset '+id);
-const ev=(a,o)=>S.ev.push({asset:a,at:now(),...o});
-// ---- contract logic (same rules as chaincode beechain.js) ----
-const FN={
-create(me,a){if(me!=='producer')E('ACCESS_DENIED','only a beekeeper can create a batch');if(!a.id)E('INVALID','batch ID required');if(S.assets[a.id])E('EXISTS','ID '+a.id);const q=num(a.qty,'quantity');
- S.assets[a.id]={t:'batch',id:a.id,apiary:a.apiary,location:a.location,date:a.date,type:a.type,qty:q,rem:q,owner:ROLES[me][1],pend:null,status:'CREATED',producer:ROLES[me][1]}},
-dispatch(me,a){if(!HOLD.includes(me))E('ACCESS_DENIED','role cannot hold honey');const x=asset(a.asset);if(x.owner!==ROLES[me][1])E('ACCESS_DENIED','you are not the current custodian');if(x.status==='WITHDRAWN')E('BLOCKED','asset withdrawn/recalled');if(x.pend)E('PENDING','a transfer awaits receipt');const q=num(a.qty,'quantity');if(q>x.rem)E('INVALID','quantity exceeds stock');x.pend={to:a.to,q,ref:a.ref}},
-receive(me,a){const x=asset(a.asset);if(!x.pend||x.pend.to!==ROLES[me][1])E('ACCESS_DENIED','you are not the designated receiver');const ok=a.accept==='yes';ev(x.id,{kind:'transfer',txt:`${x.owner} → ${x.pend.to} (${x.pend.q} kg sent, ${a.kg||x.pend.q} kg received) ${ok?'accepted':'REJECTED'}`});if(ok){x.owner=x.pend.to;if(x.t==='batch'&&x.status==='CREATED')x.status='COLLECTED'}x.pend=null},
-test(me,a){if(me!=='lab')E('ACCESS_DENIED','only an authorized laboratory');const x=asset(a.asset);ev(x.id,{kind:'lab',status:a.result,txt:`Lab test ${a.result} · report hash ${rh()}`});if(x.t==='batch'&&x.status!=='WITHDRAWN')x.status=a.result==='PASS'?'TESTED':'FAILED_TEST'},
-publish(me,a){if(me!=='ctab')E('ACCESS_DENIED','only CTAB publishes the approved list');S.ctab={ids:a.approve==='yes'?['certbody1']:[],v:'v'+(chain.length+1)}},
-issue(me,a){if(me!=='cert')E('ACCESS_DENIED','only a certification body');asset(a.asset);if(!S.ctab)E('NO_CTAB_LIST','CTAB has not published a list');if(!S.ctab.ids.includes(ROLES[me][1]))E('NOT_APPROVED','certification body not approved by CTAB');if(a.exp<=now())E('INVALID','expiry must be in the future');ev(a.asset,{kind:'cert',exp:a.exp,txt:`Certificate ${a.scheme} valid until ${a.exp}`})},
-pack(me,a){if(me!=='packager')E('ACCESS_DENIED','only a packager');if(S.assets[a.id])E('EXISTS','lot '+a.id);const b=asset(a.batch);if(b.t!=='batch'||b.owner!==ROLES[me][1])E('ACCESS_DENIED','packager does not hold this batch');if(['WITHDRAWN','FAILED_TEST'].includes(b.status))E('BLOCKED','batch is '+b.status);const u=num(a.used,'used kg'),p=num(a.pk,'packaged kg');if(u>b.rem)E('INVALID','insufficient stock');if(p>u)E('MASS_BALANCE','packaged quantity exceeds input (possible dilution)');b.rem-=u;if(b.rem===0)b.status='PACKAGED';S.assets[a.id]={t:'lot',id:a.id,inputs:[{b:a.batch,u}],qty:p,rem:p,label:a.label,owner:ROLES[me][1],pend:null,status:'PACKAGED',date:now()}},
-inspect(me,a){if(me!=='insspa')E('ACCESS_DENIED','only INSSPA');const x=asset(a.asset),r=a.recall==='yes';ev(x.id,{kind:'insp',txt:`Inspection: ${a.findings||'no remark'}${r?' · RECALL':''}`});if(r){x.status='WITHDRAWN';if(x.t==='batch')Object.values(S.assets).forEach(l=>{if(l.t==='lot'&&l.inputs.some(i=>i.b===x.id))l.status='WITHDRAWN'})}}};
+const nextYear=()=>new Date(Date.now()+365*864e5).toISOString().slice(0,10);
 const rh=()=>[...crypto.getRandomValues(new Uint8Array(4))].map(b=>b.toString(16).padStart(2,'0')).join('');
-function verify(id){const x=asset(id),bs=x.t==='lot'?x.inputs.map(i=>asset(i.b)):[x];const has=(b,f)=>S.ev.some(e=>e.asset===b.id&&f(e));const t=now();
- const f={origin:bs.every(b=>!!b.apiary),lab:bs.every(b=>has(b,e=>e.kind==='lab'&&e.status==='PASS')),cert:bs.every(b=>has(b,e=>e.kind==='cert'&&e.exp>t)),norecall:x.status!=='WITHDRAWN'&&bs.every(b=>b.status!=='WITHDRAWN')};
- return{x,bs,f,trusted:f.origin&&f.lab&&f.norecall}}
+// ---- simulated ledger: the contract reads and writes through this object ----
+const contract=new module.exports();
+const iter=l=>{let i=0;return{next:async()=>i<l.length?{value:{key:l[i][0],value:Buffer.from(l[i++][1])},done:false}:{done:true},close:async()=>{}}};
+async function invoke(r,fn,...args){
+ const n=++seq,writes=new Map(),ck=(t,k)=>'\0'+t+'\0'+k.join('\0')+'\0',find=f=>iter([...state].filter(([k])=>f(k)));
+ const stub={getState:async k=>Buffer.from(state.get(k)),putState:async(k,v)=>{writes.set(k,v.toString())},createCompositeKey:ck,
+  getStateByPartialCompositeKey:async(t,k)=>find(x=>x.startsWith(ck(t,k))),getStateByRange:async(x,y)=>find(k=>k>=x&&k<y),
+  getTxTimestamp:()=>({seconds:{low:Math.floor(Date.now()/1000)}}),getTxID:()=>'tx'+n,setEvent(){}};
+ const out=await contract[fn]({stub,clientIdentity:{getMSPID:()=>MSP[r]||'ConsumerMSP',getID:()=>ROLES[r]?ROLES[r][1]:'consumer',getAttributeValue:()=>null}},...args.map(v=>String(v??'')));
+ writes.forEach((v,k)=>state.set(k,v)); // like Fabric: nothing is written if the contract refuses
+ refresh();return out}
+// ---- form fields -> contract call (no business rule here) ----
+const yn=v=>String(v==='yes');
+const FN={
+create:a=>['CreateBatch',a.id,a.apiary,a.location,a.date,a.type,a.qty,''],
+dispatch:a=>['DispatchTransfer',a.asset,a.to,a.qty,a.ref],
+cancel:a=>['CancelTransfer',a.asset,a.reason],
+receive:a=>['ConfirmReceipt',a.asset,a.kg,yn(a.accept)],
+test:a=>['RecordLabTest','LT-'+rh(),a.asset,'S-'+rh(),now(),'{}',a.result,rh()],
+publish:a=>['PublishApprovedBodies','v'+(chain.length+1),JSON.stringify([{id:'certbody1',scope:['ORGANIC'],status:a.approve==='yes'?'APPROVED':'SUSPENDED'}]),'CTAB-LIST'],
+issue:a=>['IssueCertificate','C-'+rh(),a.asset,a.scheme,'apiary',now(),a.exp,'AUD',rh()],
+pack:a=>['PackageLot',a.id,JSON.stringify([{batchId:a.batch,usedKg:a.used}]),now(),a.pk,a.label],
+inspect:a=>['RecordInspection','I-'+rh(),a.asset,a.findings,yn(a.compliant),yn(a.recall)]};
+// ---- what the page displays, rebuilt from the ledger ----
+const TXT={transfer:e=>`${e.from} → ${e.to} (${e.sentKg} kg sent, ${e.receivedKg} kg received) ${e.accepted?'accepted':'REJECTED'}`,
+ cancellation:e=>`Transfer to ${e.to} cancelled: ${e.reason}`,labtest:e=>`Lab test ${e.status} · report hash ${e.reportHash}`,
+ cert:e=>`Certificate ${e.scheme} valid until ${e.expiryDate}`,inspection:e=>`Inspection: ${e.findings||'no remark'} · ${e.compliant?'compliant':'NOT compliant'}${e.recall?' · RECALL':''}`};
+function refresh(){S={assets:{},ev:[]};state.forEach((v,k)=>{const x=JSON.parse(v);
+ if(k.startsWith('batch:')||k.startsWith('lot:'))S.assets[x.id]={t:x.type,id:x.id,apiary:x.apiaryId,location:x.location,date:x.harvestDate||x.packagingDate,type:x.honeyType,qty:x.quantityKg??x.packagedKg,rem:x.remainingKg,owner:x.owner,producer:x.producerId,status:x.status,label:x.label,inputs:(x.inputs||[]).map(i=>({b:i.batchId})),pend:x.pendingReceiver?{to:x.pendingReceiver}:null};
+ else if(x.kind)S.ev.push({asset:x.assetId,txt:TXT[x.kind](x)})})}
 // ---- actions (UI schema) ----
 const holders=()=>HOLD.map(r=>[ROLES[r][1],ROLES[r][0]]);
 const A=r=>{const mine=()=>Object.values(S.assets).filter(x=>x.owner===ROLES[r][1]).map(x=>[x.id,x.id]);const all=()=>Object.values(S.assets).map(x=>[x.id,x.id]);
  const pend=()=>Object.values(S.assets).filter(x=>x.pend&&x.pend.to===ROLES[r][1]).map(x=>[x.id,x.id]);
  const acts={};
  if(r==='producer')acts.create=['Create honey batch',[['id','Batch ID','text','B1'],['apiary','Apiary ID','text','AP-07'],['location','Location','text','Beja'],['date','Harvest date','date',now()],['type','Honey type','text','thyme'],['qty','Quantity (kg)','number','100']]];
- if(HOLD.includes(r)){acts.dispatch=['Dispatch to another party',[['asset','Asset','sel',mine],['to','Receiver','sel',holders],['qty','Quantity (kg)','number','100'],['ref','Dispatch ref','text','DSP-001']]];acts.receive=['Confirm receipt',[['asset','Asset','sel',pend],['kg','Received (kg)','number',''],['accept','Accept?','sel',()=>[['yes','Yes'],['no','No, reject']]]]]}
+ if(HOLD.includes(r)){acts.dispatch=['Dispatch to another party',[['asset','Asset','sel',mine],['to','Receiver','sel',holders],['qty','Quantity (kg)','number','100'],['ref','Dispatch ref','text','DSP-001']]];acts.cancel=['Cancel a dispatch',[['asset','Asset','sel',()=>mine().filter(([i])=>S.assets[i].pend)],['reason','Reason','text','wrong receiver']]];acts.receive=['Confirm receipt',[['asset','Asset','sel',pend],['kg','Received (kg)','number','100'],['accept','Accept?','sel',()=>[['yes','Yes'],['no','No, reject']]]]]}
  if(r==='lab')acts.test=['Record lab test',[['asset','Batch / lot','sel',all],['result','Result','sel',()=>[['PASS','PASS'],['FAIL','FAIL']]]]];
  if(r==='ctab')acts.publish=['Publish approved certifiers',[['approve','Approve certbody1?','sel',()=>[['yes','Yes'],['no','No (empty list)']]]]];
- if(r==='cert')acts.issue=['Issue certificate',[['asset','Batch / lot','sel',all],['scheme','Scheme','text','ORGANIC'],['exp','Expiry','date','2027-06-25']]];
+ if(r==='cert')acts.issue=['Issue certificate',[['asset','Batch / lot','sel',all],['scheme','Scheme','text','ORGANIC'],['exp','Expiry','date',nextYear()]]];
  if(r==='packager')acts.pack=['Package a lot',[['id','Lot ID','text','L1'],['batch','Input batch','sel',()=>mine().filter(([i])=>S.assets[i].t==='batch')],['used','Kg used','number','100'],['pk','Kg packaged','number','95'],['label','Label','text','Thyme honey 500g']]];
- if(r==='insspa')acts.inspect=['Inspection / recall',[['asset','Batch / lot','sel',all],['findings','Findings','text','suspected adulteration'],['recall','Recall?','sel',()=>[['no','No'],['yes','Yes, recall']]]]];
+ if(r==='insspa')acts.inspect=['Inspection / recall',[['asset','Batch / lot','sel',all],['findings','Findings','text','suspected adulteration'],['compliant','Compliant?','sel',()=>[['no','No'],['yes','Yes']]],['recall','Recall?','sel',()=>[['no','No'],['yes','Yes, recall']]]]];
  return acts};
 // ---- rendering ----
 function roles(){$('roles').innerHTML=Object.entries(ROLES).map(([k,v])=>`<button class="chip ${k===role?'on':''}" data-r="${k}">${v[0]}</button>`).join('');
@@ -102,16 +123,16 @@ function blocks(bad=-1){$('blocks').innerHTML=chain.map((b,i)=>`<div class="blk 
  document.querySelectorAll('[data-t]').forEach(e=>e.onclick=()=>{const b=chain[e.dataset.t];b.tx.args+=' (altered)';blocks();$('chain').innerHTML='<span style="color:var(--warn)">Block '+b.n+' was edited. Click “Verify chain”.</span>'})}
 async function checkChain(){let p='0'.repeat(64);for(let i=0;i<chain.length;i++){const b=chain[i];if(b.prev!==p||await sha(b.prev+JSON.stringify(b.tx))!==b.hash){blocks(i);$('chain').innerHTML=`<span style="color:var(--bad)">✖ Chain broken at block ${b.n}: its content no longer matches its hash, so every later block is invalid.</span>`;return}p=b.hash}
  $('chain').innerHTML=`<span style="color:var(--ok)">✔ ${chain.length} blocks, every hash matches.</span>`}
-async function run(r,fn,args){try{FN[fn](r,args);await addBlock({role:ROLES[r][0],fn,args:Object.entries(args).map(([k,v])=>k+'='+v).join(', ')});return{ok:1}}catch(e){return{err:e.message}}}
+async function run(r,fn,args){try{await invoke(r,...FN[fn](args));await addBlock({role:ROLES[r][0],fn,args:Object.entries(args).map(([k,v])=>k+'='+v).join(', ')});return{ok:1}}catch(e){return{err:e.message}}}
 $('go').onclick=async()=>{const a={};document.querySelectorAll('#form [data-k]').forEach(e=>a[e.dataset.k]=e.value);const r=await run(role,$('act').value,a);
  $('msg').innerHTML=r.ok?'<div class="msg ok">✔ Accepted and added to a new block.</div>':`<div class="msg bad">✖ Rejected by the smart contract<br>${r.err}</div>`;assets();hist();form()};
-$('ver').onclick=()=>{const id=$('qr').value.trim();try{const v=verify(id);const F=(k,l)=>`<div class="flag ${v.f[k]?'t':'f'}">${v.f[k]?'✔':'✖'} ${l}</div>`;
- $('vres').innerHTML=`<div class="msg ${v.trusted?'ok':'bad'}" style="font-size:15px"><b>${v.trusted?'Verified: origin and quality evidence found':'Warning: not verified'}</b><br>${v.x.id} · status ${v.x.status}</div><div class="flags">${F('origin','Origin declared')}${F('lab','Lab test passed')}${F('cert','Valid certificate')}${F('norecall','No recall')}</div>
- <div class="meta">Origin: ${v.bs.map(b=>`${b.id} — ${b.type}, ${b.location}, apiary ${b.apiary}, producer ${b.producer}`).join('<br>')}</div>`}catch(e){$('vres').innerHTML=`<div class="msg bad">${e.message}</div>`}};
+$('ver').onclick=async()=>{const id=$('qr').value.trim();try{const v=await invoke('consumer','VerifyProduct',id),pr=v.provenance,bs=(pr.asset.type==='lot'?pr.batches:[pr]).map(b=>b.asset);const F=(k,l)=>`<div class="flag ${v.flags[k]?'t':'f'}">${v.flags[k]?'✔':'✖'} ${l}</div>`;
+ $('vres').innerHTML=`<div class="msg ${v.trusted?'ok':'bad'}" style="font-size:15px"><b>${v.trusted?'Verified: origin and quality evidence found':'Warning: not verified'}</b><br>${v.assetId} · status ${v.status}</div><div class="flags">${F('originDeclared','Origin declared')}${F('labPassed','Latest lab test passed')}${F('validCertificate','Valid certificate')}${F('inspectionPassed','No failed inspection')}${F('noRecall','No recall')}</div>
+ <div class="meta">Origin: ${bs.map(b=>`${b.id} — ${b.honeyType}, ${b.location}, apiary ${b.apiaryId}, producer ${b.producerId}`).join('<br>')}</div>`}catch(e){$('vres').innerHTML=`<div class="msg bad">${e.message}</div>`}};
 $('chk').onclick=checkChain;
 $('reset').onclick=()=>{fresh();blocks();assets();$('hist').innerHTML='Click an asset.';$('vres').innerHTML='';$('chain').innerHTML='';form()};
-$('demo').onclick=async()=>{fresh();const d=[['producer','create',{id:'B1',apiary:'AP-07',location:'Beja',date:now(),type:'thyme',qty:100}],['producer','dispatch',{asset:'B1',to:'collect1',qty:100,ref:'DSP-001'}],['collection','receive',{asset:'B1',kg:100,accept:'yes'}],['lab','test',{asset:'B1',result:'PASS'}],['ctab','publish',{approve:'yes'}],['cert','issue',{asset:'B1',scheme:'ORGANIC',exp:'2027-06-25'}],['collection','dispatch',{asset:'B1',to:'packager1',qty:100,ref:'DSP-002'}],['packager','receive',{asset:'B1',kg:100,accept:'yes'}],['packager','pack',{id:'L1',batch:'B1',used:100,pk:95,label:'Thyme honey 500g'}]];
- for(const[r,f,a]of d)await run(r,f,a);sel='L1';$('qr').value='L1';assets();hist();$('ver').click();form();
+$('demo').onclick=async()=>{fresh();const d=[['producer','create',{id:'B1',apiary:'AP-07',location:'Beja',date:now(),type:'thyme',qty:100}],['producer','dispatch',{asset:'B1',to:'collect1',qty:100,ref:'DSP-001'}],['collection','receive',{asset:'B1',kg:100,accept:'yes'}],['lab','test',{asset:'B1',result:'PASS'}],['ctab','publish',{approve:'yes'}],['cert','issue',{asset:'B1',scheme:'ORGANIC',exp:nextYear()}],['collection','dispatch',{asset:'B1',to:'packager1',qty:100,ref:'DSP-002'}],['packager','receive',{asset:'B1',kg:100,accept:'yes'}],['packager','pack',{id:'L1',batch:'B1',used:100,pk:95,label:'Thyme honey 500g'}]];
+ for(const[r,f,a]of d)await run(r,f,a);sel='L1';$('qr').value='L1';assets();hist();await $('ver').onclick();form();
  $('msg').innerHTML='<div class="msg ok">Demo loaded: 9 transactions. Now try: act as <b>Packager</b> and package 80 kg from 50 kg, or as <b>INSSPA</b> recall B1, then re-verify L1.</div>'};
 roles();acts();assets();
 </script></body></html>

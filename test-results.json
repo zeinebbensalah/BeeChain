@@ -58,7 +58,7 @@
   {
    "name": "N1 Lab cannot create a batch (role check)",
    "pass": true,
-   "note": "ACCESS_DENIED: LabMSP cannot perform this action"
+   "note": "ACCESS_DENIED: LabMSP user with role LabMSP cannot perform this action"
   },
   {
    "name": "N2 Unapproved body cannot issue certificate",
@@ -108,12 +108,12 @@
   {
    "name": "N11 Zero quantity transfer rejected",
    "pass": true,
-   "note": "INVALID: quantityKg must be > 0"
+   "note": "INVALID: quantityKg must be a number > 0"
   },
   {
    "name": "N12 Negative quantity transfer rejected",
    "pass": true,
-   "note": "INVALID: quantityKg must be > 0"
+   "note": "INVALID: quantityKg must be a number > 0"
   },
   {
    "name": "N13 Partial quantity transfer rejected",
@@ -146,6 +146,161 @@
    "note": "ok"
   },
   {
+   "name": "T16 Control: correct lot is trusted",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T17 Later lab FAIL on the batch removes trust",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T18 Lab FAIL on the lot removes trust, later PASS restores it",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T19 Non-compliant inspection removes trust, later compliant one restores it",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T20 Certificate that has not started yet is not valid",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T21 Recall reaches a lot with an Arabic ID",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N17 Lot cannot reuse a batch ID",
+   "pass": true,
+   "note": "EXISTS: batch B30"
+  },
+  {
+   "name": "N18 Batch cannot reuse a lot ID",
+   "pass": true,
+   "note": "EXISTS: lot L17"
+  },
+  {
+   "name": "N19 Empty batch ID rejected",
+   "pass": true,
+   "note": "INVALID: batchId is required"
+  },
+  {
+   "name": "N20 Batch without apiary rejected",
+   "pass": true,
+   "note": "INVALID: apiaryId is required"
+  },
+  {
+   "name": "N21 Infinite quantity rejected",
+   "pass": true,
+   "note": "INVALID: quantityKg must be a number > 0"
+  },
+  {
+   "name": "N22 Impossible harvest date rejected",
+   "pass": true,
+   "note": "INVALID: harvestDate must be a real date (YYYY-MM-DD)"
+  },
+  {
+   "name": "N23 Unreadable certificate expiry rejected",
+   "pass": true,
+   "note": "INVALID: expiryDate must be a real date (YYYY-MM-DD)"
+  },
+  {
+   "name": "T22 Split of 0.3 kg into 0.1 + 0.2 empties the batch exactly",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T23 New PASS keeps a fully packaged batch PACKAGED",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N24 Untested batch cannot be certified",
+   "pass": true,
+   "note": "BLOCKED: the latest laboratory result is not PASS"
+  },
+  {
+   "name": "N25 Batch that failed its lab test cannot be certified",
+   "pass": true,
+   "note": "BLOCKED: the latest laboratory result is not PASS"
+  },
+  {
+   "name": "T24 Certificate stays valid after its issuer is suspended",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N26 Suspended body cannot issue new certificates",
+   "pass": true,
+   "note": "NOT_APPROVED: certification body not approved by CTAB for this scheme"
+  },
+  {
+   "name": "N27 Batch in transit cannot be packaged",
+   "pass": true,
+   "note": "PENDING: batch B36 is being transferred"
+  },
+  {
+   "name": "N28 Only the sender can cancel a transfer",
+   "pass": true,
+   "note": "ACCESS_DENIED: only the sender can cancel the transfer"
+  },
+  {
+   "name": "T25 Sender cancels a mistaken transfer and dispatches again",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N29 Asset recalled in transit cannot be accepted",
+   "pass": true,
+   "note": "BLOCKED: asset withdrawn/recalled, it can only be refused"
+  },
+  {
+   "name": "T26 Asset recalled in transit can be refused",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T27 Full flow works when each user has the right role",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N30 Laboratory cannot issue a certificate",
+   "pass": true,
+   "note": "ACCESS_DENIED: Org2MSP user with role LabMSP cannot perform this action"
+  },
+  {
+   "name": "N31 Certifier cannot approve itself in the CTAB list",
+   "pass": true,
+   "note": "ACCESS_DENIED: Org2MSP user with role CertBodyMSP cannot perform this action"
+  },
+  {
+   "name": "N32 Certifier cannot record a lab test",
+   "pass": true,
+   "note": "ACCESS_DENIED: Org2MSP user with role CertBodyMSP cannot perform this action"
+  },
+  {
+   "name": "N33 User without a role is refused",
+   "pass": true,
+   "note": "ACCESS_DENIED: Org2MSP user with role none cannot perform this action"
+  },
+  {
+   "name": "N34 Org1 user cannot claim to be a laboratory",
+   "pass": true,
+   "note": "ACCESS_DENIED: Org1MSP user with role none cannot perform this action"
+  },
+  {
+   "name": "N35 Producer cannot package a lot",
+   "pass": true,
+   "note": "ACCESS_DENIED: Org1MSP user with role ProducerMSP cannot perform this action"
+  },
+  {
    "name": "T11 Recall of B1 propagates to lot L1",
    "pass": true,
    "note": "ok"
@@ -156,11 +311,11 @@
    "note": "ok"
   }
  ],
- "pass": 31,
- "total": 31,
- "invocations": 32,
- "stateReads": 74,
- "stateWrites": 42,
- "meanMs": 0.466,
- "p95Ms": 1.33
+ "pass": 62,
+ "total": 62,
+ "invocations": 121,
+ "stateReads": 301,
+ "stateWrites": 156,
+ "meanMs": 0.145,
+ "p95Ms": 0.24
 }

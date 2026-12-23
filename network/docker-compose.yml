@@ -1,0 +1,164 @@
+# BeeChain on a real Hyperledger Fabric network (demonstration, one machine).
+# Start: docker compose up -d --build     Remove everything: docker compose down -v
+name: beechain
+
+x-ca: &ca
+  image: hyperledger/fabric-ca:1.5
+  command: fabric-ca-server start -b admin:adminpw
+x-orderer: &orderer
+  image: hyperledger/fabric-orderer:2.5
+  volumes: [ "net:/net" ]
+  depends_on: { enroll: { condition: service_completed_successfully } }
+x-peer: &peer
+  image: hyperledger/fabric-peer:2.5
+  volumes: [ "net:/net" ]
+  depends_on: { enroll: { condition: service_completed_successfully } }
+x-chaincode: &chaincode
+  build: { context: .., dockerfile: network/Dockerfile.chaincode }
+  image: beechain-chaincode
+  volumes: [ "net:/net" ]
+
+services:
+  ca-orderer:
+    <<: *ca
+    environment: { FABRIC_CA_SERVER_CA_NAME: ca-orderer, FABRIC_CA_SERVER_CSR_CN: ca-orderer }
+  ca-org1:
+    <<: *ca
+    environment: { FABRIC_CA_SERVER_CA_NAME: ca-org1, FABRIC_CA_SERVER_CSR_CN: ca-org1 }
+  ca-org2:
+    <<: *ca
+    environment: { FABRIC_CA_SERVER_CA_NAME: ca-org2, FABRIC_CA_SERVER_CSR_CN: ca-org2 }
+
+  enroll:
+    image: hyperledger/fabric-ca:1.5
+    command: sh /network/enroll.sh
+    volumes: [ "net:/net", ".:/network:ro" ]
+    depends_on: [ ca-orderer, ca-org1, ca-org2 ]
+
+  orderer1:
+    <<: *orderer
+    environment:
+      FABRIC_LOGGING_SPEC: "WARN:orderer.consensus.etcdraft=INFO"
+      ORDERER_GENERAL_LISTENADDRESS: 0.0.0.0
+      ORDERER_GENERAL_LISTENPORT: 7050
+      ORDERER_GENERAL_LOCALMSPID: OrdererMSP
+      ORDERER_GENERAL_LOCALMSPDIR: /net/orderer/orderer1/msp
+      ORDERER_GENERAL_TLS_ENABLED: "true"
+      ORDERER_GENERAL_TLS_PRIVATEKEY: /net/orderer/orderer1/tls/server.key
+      ORDERER_GENERAL_TLS_CERTIFICATE: /net/orderer/orderer1/tls/server.crt
+      ORDERER_GENERAL_TLS_ROOTCAS: "[/net/orderer/orderer1/tls/ca.crt]"
+      ORDERER_GENERAL_CLUSTER_CLIENTPRIVATEKEY: /net/orderer/orderer1/tls/server.key
+      ORDERER_GENERAL_CLUSTER_CLIENTCERTIFICATE: /net/orderer/orderer1/tls/server.crt
+      ORDERER_GENERAL_CLUSTER_ROOTCAS: "[/net/orderer/orderer1/tls/ca.crt]"
+      ORDERER_GENERAL_BOOTSTRAPMETHOD: none
+      ORDERER_CHANNELPARTICIPATION_ENABLED: "true"
+      ORDERER_ADMIN_LISTENADDRESS: 0.0.0.0:7053
+      ORDERER_ADMIN_TLS_ENABLED: "true"
+      ORDERER_ADMIN_TLS_PRIVATEKEY: /net/orderer/orderer1/tls/server.key
+      ORDERER_ADMIN_TLS_CERTIFICATE: /net/orderer/orderer1/tls/server.crt
+      ORDERER_ADMIN_TLS_ROOTCAS: "[/net/orderer/orderer1/tls/ca.crt]"
+      ORDERER_ADMIN_TLS_CLIENTROOTCAS: "[/net/orderer/orderer1/tls/ca.crt]"
+      ORDERER_ADMIN_TLS_CLIENTAUTHREQUIRED: "true"
+  orderer2:
+    <<: *orderer
+    environment:
+      FABRIC_LOGGING_SPEC: "WARN:orderer.consensus.etcdraft=INFO"
+      ORDERER_GENERAL_LISTENADDRESS: 0.0.0.0
+      ORDERER_GENERAL_LISTENPORT: 7050
+      ORDERER_GENERAL_LOCALMSPID: OrdererMSP
+      ORDERER_GENERAL_LOCALMSPDIR: /net/orderer/orderer2/msp
+      ORDERER_GENERAL_TLS_ENABLED: "true"
+      ORDERER_GENERAL_TLS_PRIVATEKEY: /net/orderer/orderer2/tls/server.key
+      ORDERER_GENERAL_TLS_CERTIFICATE: /net/orderer/orderer2/tls/server.crt
+      ORDERER_GENERAL_TLS_ROOTCAS: "[/net/orderer/orderer2/tls/ca.crt]"
+      ORDERER_GENERAL_CLUSTER_CLIENTPRIVATEKEY: /net/orderer/orderer2/tls/server.key
+      ORDERER_GENERAL_CLUSTER_CLIENTCERTIFICATE: /net/orderer/orderer2/tls/server.crt
+      ORDERER_GENERAL_CLUSTER_ROOTCAS: "[/net/orderer/orderer2/tls/ca.crt]"
+      ORDERER_GENERAL_BOOTSTRAPMETHOD: none
+      ORDERER_CHANNELPARTICIPATION_ENABLED: "true"
+      ORDERER_ADMIN_LISTENADDRESS: 0.0.0.0:7053
+      ORDERER_ADMIN_TLS_ENABLED: "true"
+      ORDERER_ADMIN_TLS_PRIVATEKEY: /net/orderer/orderer2/tls/server.key
+      ORDERER_ADMIN_TLS_CERTIFICATE: /net/orderer/orderer2/tls/server.crt
+      ORDERER_ADMIN_TLS_ROOTCAS: "[/net/orderer/orderer2/tls/ca.crt]"
+      ORDERER_ADMIN_TLS_CLIENTROOTCAS: "[/net/orderer/orderer2/tls/ca.crt]"
+      ORDERER_ADMIN_TLS_CLIENTAUTHREQUIRED: "true"
+  orderer3:
+    <<: *orderer
+    environment:
+      FABRIC_LOGGING_SPEC: "WARN:orderer.consensus.etcdraft=INFO"
+      ORDERER_GENERAL_LISTENADDRESS: 0.0.0.0
+      ORDERER_GENERAL_LISTENPORT: 7050
+      ORDERER_GENERAL_LOCALMSPID: OrdererMSP
+      ORDERER_GENERAL_LOCALMSPDIR: /net/orderer/orderer3/msp
+      ORDERER_GENERAL_TLS_ENABLED: "true"
+      ORDERER_GENERAL_TLS_PRIVATEKEY: /net/orderer/orderer3/tls/server.key
+      ORDERER_GENERAL_TLS_CERTIFICATE: /net/orderer/orderer3/tls/server.crt
+      ORDERER_GENERAL_TLS_ROOTCAS: "[/net/orderer/orderer3/tls/ca.crt]"
+      ORDERER_GENERAL_CLUSTER_CLIENTPRIVATEKEY: /net/orderer/orderer3/tls/server.key
+      ORDERER_GENERAL_CLUSTER_CLIENTCERTIFICATE: /net/orderer/orderer3/tls/server.crt
+      ORDERER_GENERAL_CLUSTER_ROOTCAS: "[/net/orderer/orderer3/tls/ca.crt]"
+      ORDERER_GENERAL_BOOTSTRAPMETHOD: none
+      ORDERER_CHANNELPARTICIPATION_ENABLED: "true"
+      ORDERER_ADMIN_LISTENADDRESS: 0.0.0.0:7053
+      ORDERER_ADMIN_TLS_ENABLED: "true"
+      ORDERER_ADMIN_TLS_PRIVATEKEY: /net/orderer/orderer3/tls/server.key
+      ORDERER_ADMIN_TLS_CERTIFICATE: /net/orderer/orderer3/tls/server.crt
+      ORDERER_ADMIN_TLS_ROOTCAS: "[/net/orderer/orderer3/tls/ca.crt]"
+      ORDERER_ADMIN_TLS_CLIENTROOTCAS: "[/net/orderer/orderer3/tls/ca.crt]"
+      ORDERER_ADMIN_TLS_CLIENTAUTHREQUIRED: "true"
+  peer-org1:
+    <<: *peer
+    environment:
+      FABRIC_LOGGING_SPEC: WARN
+      CORE_PEER_ID: peer-org1
+      CORE_PEER_ADDRESS: peer-org1:7051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:7051
+      CORE_PEER_LOCALMSPID: Org1MSP
+      CORE_PEER_MSPCONFIGPATH: /net/org1/peer-org1/msp
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer-org1:7051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer-org1:7051
+      CORE_PEER_TLS_ENABLED: "true"
+      CORE_PEER_TLS_CERT_FILE: /net/org1/peer-org1/tls/server.crt
+      CORE_PEER_TLS_KEY_FILE: /net/org1/peer-org1/tls/server.key
+      CORE_PEER_TLS_ROOTCERT_FILE: /net/org1/peer-org1/tls/ca.crt
+      CORE_VM_ENDPOINT: ""
+      CHAINCODE_AS_A_SERVICE_BUILDER_CONFIG: '{"peername":"peer-org1"}'
+  peer-org2:
+    <<: *peer
+    environment:
+      FABRIC_LOGGING_SPEC: WARN
+      CORE_PEER_ID: peer-org2
+      CORE_PEER_ADDRESS: peer-org2:7051
+      CORE_PEER_LISTENADDRESS: 0.0.0.0:7051
+      CORE_PEER_LOCALMSPID: Org2MSP
+      CORE_PEER_MSPCONFIGPATH: /net/org2/peer-org2/msp
+      CORE_PEER_GOSSIP_BOOTSTRAP: peer-org2:7051
+      CORE_PEER_GOSSIP_EXTERNALENDPOINT: peer-org2:7051
+      CORE_PEER_TLS_ENABLED: "true"
+      CORE_PEER_TLS_CERT_FILE: /net/org2/peer-org2/tls/server.crt
+      CORE_PEER_TLS_KEY_FILE: /net/org2/peer-org2/tls/server.key
+      CORE_PEER_TLS_ROOTCERT_FILE: /net/org2/peer-org2/tls/ca.crt
+      CORE_VM_ENDPOINT: ""
+      CHAINCODE_AS_A_SERVICE_BUILDER_CONFIG: '{"peername":"peer-org2"}'
+
+  chaincode-org1:
+    <<: *chaincode
+    environment: { ORG: org1 }
+  chaincode-org2:
+    <<: *chaincode
+    environment: { ORG: org2 }
+
+  setup:
+    image: hyperledger/fabric-tools:2.5
+    command: bash /network/setup.sh
+    volumes: [ "net:/net", ".:/network:ro" ]
+    depends_on: [ orderer1, orderer2, orderer3, peer-org1, peer-org2, chaincode-org1, chaincode-org2 ]
+
+  client:
+    build: { context: .., dockerfile: network/Dockerfile.client }
+    profiles: [ tools ]
+    volumes: [ "net:/net:ro", "./results:/results" ]
+
+volumes:
+  net:

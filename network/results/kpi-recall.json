@@ -1,0 +1,54 @@
+{
+ "date": "2026-12-23T17:02:59.026Z",
+ "target": {
+  "writeP95ms": 3000,
+  "tps": 50,
+  "success": 0.99,
+  "verifyP95ms": 500,
+  "recallP95ms": 1000,
+  "bytesPerTx": 10240
+ },
+ "data": {
+  "failed": 0,
+  "scan": [
+   {
+    "lotsAdded": 0,
+    "latency": {
+     "n": 20,
+     "p50": 8,
+     "p95": 30.2,
+     "max": 34
+    }
+   },
+   {
+    "lotsAdded": 300,
+    "latency": {
+     "n": 20,
+     "p50": 13.2,
+     "p95": 39,
+     "max": 43.6
+    }
+   },
+   {
+    "lotsAdded": 900,
+    "latency": {
+     "n": 20,
+     "p50": 23.4,
+     "p95": 64,
+     "max": 97.1
+    }
+   },
+   {
+    "lotsAdded": 1800,
+    "latency": {
+     "n": 20,
+     "p50": 39.3,
+     "p95": 58.7,
+     "max": 59.2
+    }
+   }
+  ],
+  "realRecallMs": 1177,
+  "lotsWithdrawn": 12
+ }
+}

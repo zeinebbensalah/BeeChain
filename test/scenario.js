@@ -1,7 +1,7 @@
 'use strict';
 const BeeChain = require('../lib/beechain');
 const cc = new BeeChain();
-const state = new Map(); let clock = 1780000000, txn = 0; const stats = { reads: 0, writes: 0 };
+const state = new Map(); let clock = 1783000000 /* 2 July 2026: after certificate C1 starts */, txn = 0; const stats = { reads: 0, writes: 0 };
 const iter = (items) => { let i = 0; return { next: async () => i < items.length ? { value: items[i++], done: false } : { value: undefined, done: true }, close: async () => {} }; };
 function stub() {
   const id = 'tx' + (++txn); clock += 60;
@@ -15,10 +15,17 @@ function stub() {
     getTxTimestamp: () => ({ seconds: { low: clock } }), getTxID: () => id, setEvent: () => {},
   };
 }
-const ident = (msp, id) => ({ getMSPID: () => msp, getID: () => id });
+// role = the job written in the user's Fabric certificate (attribute "beechain.role"), null if there is none
+const ident = (msp, id, role = null) => ({ getMSPID: () => msp, getID: () => id, getAttributeValue: name => (name === 'beechain.role' ? role : null) });
 const U = { prod: ident('ProducerMSP', 'producer1'), prod2: ident('ProducerMSP', 'producer2'), col: ident('CollectionMSP', 'collect1'),
   lab: ident('LabMSP', 'lab1'), cert: ident('CertBodyMSP', 'certbody1'), certX: ident('CertBodyMSP', 'fakecert'), ctab: ident('CTABMSP', 'ctab'),
   pack: ident('PackagerMSP', 'packager1'), insp: ident('INSSPAMSP', 'insspa'), cons: ident('RetailerMSP', 'anon') };
+// Users of the two-organisation Fabric test network
+Object.assign(U, {
+  prodOrg1: ident('Org1MSP', 'org1-producer', 'producer'), packOrg1: ident('Org1MSP', 'org1-packager', 'packager'),
+  labOrg2: ident('Org2MSP', 'org2-lab', 'lab'), certOrg2: ident('Org2MSP', 'org2-cert', 'cert'), ctabOrg2: ident('Org2MSP', 'org2-ctab', 'ctab'),
+  noRoleOrg2: ident('Org2MSP', 'org2-norole'), fakeLabOrg1: ident('Org1MSP', 'org1-fakelab', 'lab'),
+});
 const results = []; const lat = [];
 async function call(who, fn, ...args) { const ctx = { stub: stub(), clientIdentity: U[who] }; const t = process.hrtime.bigint();
   const r = await cc[fn](ctx, ...args.map(a => typeof a === 'number' ? String(a) : a)); lat.push(Number(process.hrtime.bigint() - t) / 1e6); return r; }
@@ -26,7 +33,7 @@ async function expectFail(name, who, code, fn, ...args) {
   try { await call(who, fn, ...args); results.push({ name, pass: false, note: 'no error raised' }); }
   catch (e) { results.push({ name, pass: e.message.startsWith(code), note: e.message }); }
 }
-async function expectOk(name, fn) { try { const v = await fn(); results.push({ name, pass: v !== false, note: 'ok' }); return v; } catch (e) { results.push({ name, pass: false, note: e.message }); } }
+async function expectOk(name, fn) { try { const v = await fn(); results.push({ name, pass: v !== false, note: v === false ? 'unexpected result' : 'ok' }); return v; } catch (e) { results.push({ name, pass: false, note: e.message }); } }
 
 (async () => {
   // main flow
@@ -181,6 +188,146 @@ await expectOk(
 );
 
 
+
+  // Trust verdict: each test gets its own certified lot, so only one thing is wrong at a time
+  const verify = (id) => call('cons', 'VerifyProduct', id);
+  const labTest = (testId, assetId, status) => call('lab', 'RecordLabTest', testId, assetId, 'S-' + testId, '2026-07-02', '{}', status, 'hash');
+  const inspect = (inspId, assetId, compliant, recall) => call('insp', 'RecordInspection', inspId, assetId, 'findings', compliant, recall);
+  async function makeLot(batchId, lotId, certStart = '2026-06-25', certEnd = '2027-06-25') {
+    await call('prod', 'CreateBatch', batchId, 'AP-20', 'Beja', '2026-06-15', 'thyme', 10, 'x');
+    await call('prod', 'DispatchTransfer', batchId, 'packager1', 10, 'DSP-' + batchId);
+    await call('pack', 'ConfirmReceipt', batchId, 10, 'true');
+    await labTest('LT-' + batchId, batchId, 'PASS');
+    await call('cert', 'IssueCertificate', 'C-' + batchId, batchId, 'ORGANIC', 'apiary', certStart, certEnd, 'AUD', 'hash');
+    await call('pack', 'PackageLot', lotId, JSON.stringify([{ batchId, usedKg: 10 }]), '2026-07-02', 10, 'x');
+  }
+
+  await expectOk('T16 Control: correct lot is trusted', async () => {
+    await makeLot('B16', 'L16');
+    return (await verify('L16')).trusted === true;
+  });
+  await expectOk('T17 Later lab FAIL on the batch removes trust', async () => {
+    await makeLot('B17', 'L17');
+    await labTest('LT17-FAIL', 'B17', 'FAIL');
+    const r = await verify('L17');
+    return r.trusted === false && r.flags.labPassed === false;
+  });
+  await expectOk('T18 Lab FAIL on the lot removes trust, later PASS restores it', async () => {
+    await makeLot('B18', 'L18');
+    await labTest('LT18-FAIL', 'L18', 'FAIL');
+    const failed = await verify('L18');
+    await labTest('LT18-PASS', 'L18', 'PASS');
+    return failed.trusted === false && failed.flags.labPassed === false && (await verify('L18')).trusted === true;
+  });
+  await expectOk('T19 Non-compliant inspection removes trust, later compliant one restores it', async () => {
+    await makeLot('B19', 'L19');
+    await inspect('I19-BAD', 'L19', 'false', 'false');
+    const failed = await verify('L19');
+    await inspect('I19-OK', 'L19', 'true', 'false');
+    return failed.trusted === false && failed.flags.inspectionPassed === false && (await verify('L19')).trusted === true;
+  });
+  await expectOk('T20 Certificate that has not started yet is not valid', async () => {
+    await makeLot('B20', 'L20', '2030-01-01', '2031-01-01');
+    const r = await verify('L20');
+    return r.trusted === false && r.flags.validCertificate === false;
+  });
+  await expectOk('T21 Recall reaches a lot with an Arabic ID', async () => {
+    await makeLot('B21', 'عسل1');
+    await inspect('I21', 'B21', 'false', 'true');
+    return (await verify('عسل1')).status === 'WITHDRAWN';
+  });
+
+  // ---- IDs, quantities and dates ----
+  const createBatch = (id, { apiary = 'AP-30', date = '2026-06-15', kg = 10 } = {}) =>
+    ['CreateBatch', id, apiary, 'Beja', date, 'thyme', kg, 'x'];
+  const packageLot = (lotId, batchId, kg) =>
+    ['PackageLot', lotId, JSON.stringify([{ batchId, usedKg: kg }]), '2026-07-02', kg, 'x'];
+  const certify = (certId, assetId, expiry = '2027-06-25') =>
+    ['IssueCertificate', certId, assetId, 'ORGANIC', 'apiary', '2026-06-25', expiry, 'AUD', 'hash'];
+  const publish = (version, status) => call('ctab', 'PublishApprovedBodies', version,
+    JSON.stringify([{ id: 'certbody1', scope: ['ORGANIC'], status }]), 'CTAB-LIST-2026');
+  // A batch held by the packager, not tested yet
+  async function batchAtPackager(id, kg = 10) {
+    await call('prod', ...createBatch(id, { kg }));
+    await call('prod', 'DispatchTransfer', id, 'packager1', kg, 'DSP-' + id);
+    await call('pack', 'ConfirmReceipt', id, kg, 'true');
+  }
+
+  await batchAtPackager('B30');
+  await labTest('LT30', 'B30', 'PASS');
+  await expectFail('N17 Lot cannot reuse a batch ID', 'pack', 'EXISTS', ...packageLot('B30', 'B30', 5));
+  await expectFail('N18 Batch cannot reuse a lot ID', 'prod', 'EXISTS', ...createBatch('L17'));
+  await expectFail('N19 Empty batch ID rejected', 'prod', 'INVALID', ...createBatch(' '));
+  await expectFail('N20 Batch without apiary rejected', 'prod', 'INVALID', ...createBatch('B31', { apiary: '' }));
+  await expectFail('N21 Infinite quantity rejected', 'prod', 'INVALID', ...createBatch('B32', { kg: 'Infinity' }));
+  await expectFail('N22 Impossible harvest date rejected', 'prod', 'INVALID', ...createBatch('B33', { date: '2026-02-31' }));
+  await expectFail('N23 Unreadable certificate expiry rejected', 'cert', 'INVALID', ...certify('C23', 'B30', 'not-a-date'));
+
+  await expectOk('T22 Split of 0.3 kg into 0.1 + 0.2 empties the batch exactly', async () => {
+    await batchAtPackager('B34', 0.3);
+    await labTest('LT34', 'B34', 'PASS');
+    await call('pack', ...packageLot('L34a', 'B34', 0.1));
+    await call('pack', ...packageLot('L34b', 'B34', 0.2));
+    const { asset } = await call('cons', 'GetProvenance', 'B34');
+    return asset.remainingKg === 0 && asset.status === 'PACKAGED';
+  });
+  await expectOk('T23 New PASS keeps a fully packaged batch PACKAGED', async () => {
+    await labTest('LT16-AGAIN', 'B16', 'PASS');
+    return (await call('cons', 'GetProvenance', 'B16')).asset.status === 'PACKAGED';
+  });
+
+  // ---- Certification rules ----
+  await batchAtPackager('B35');
+  await expectFail('N24 Untested batch cannot be certified', 'cert', 'BLOCKED', ...certify('C35a', 'B35'));
+  await labTest('LT35', 'B35', 'FAIL');
+  await expectFail('N25 Batch that failed its lab test cannot be certified', 'cert', 'BLOCKED', ...certify('C35b', 'B35'));
+
+  await publish('v2026-2', 'SUSPENDED');
+  await expectOk('T24 Certificate stays valid after its issuer is suspended', async () => (await verify('L16')).trusted === true);
+  await expectFail('N26 Suspended body cannot issue new certificates', 'cert', 'NOT_APPROVED', ...certify('C30', 'B30'));
+  await publish('v2026-3', 'APPROVED');
+
+  // ---- Assets in transit ----
+  await batchAtPackager('B36');
+  await labTest('LT36', 'B36', 'PASS');
+  await call('pack', 'DispatchTransfer', 'B36', 'collect1', 10, 'DSP-T36');
+  await expectFail('N27 Batch in transit cannot be packaged', 'pack', 'PENDING', ...packageLot('L36', 'B36', 5));
+
+  await call('pack', 'DispatchTransfer', 'L16', 'wrong-name', 10, 'DSP-T16');
+  await expectFail('N28 Only the sender can cancel a transfer', 'col', 'ACCESS_DENIED', 'CancelTransfer', 'L16', 'not mine');
+  await expectOk('T25 Sender cancels a mistaken transfer and dispatches again', async () => {
+    await call('pack', 'CancelTransfer', 'L16', 'wrong receiver name');
+    const a = await call('pack', 'DispatchTransfer', 'L16', 'collect1', 10, 'DSP-T16b');
+    const { events } = await call('cons', 'GetProvenance', 'L16');
+    return a.pendingReceiver === 'collect1' && events.some(e => e.kind === 'cancellation');
+  });
+
+  await inspect('I16', 'L16', 'false', 'true');
+  await expectFail('N29 Asset recalled in transit cannot be accepted', 'col', 'BLOCKED', 'ConfirmReceipt', 'L16', 10, 'true');
+  await expectOk('T26 Asset recalled in transit can be refused', async () => {
+    const a = await call('col', 'ConfirmReceipt', 'L16', 0, 'false');
+    return a.owner === 'packager1' && a.pendingReceiver === null && a.status === 'WITHDRAWN';
+  });
+
+  // ---- Roles on the two-organisation network ----
+  const bodies = JSON.stringify([{ id: 'org2-cert', scope: ['ORGANIC'], status: 'APPROVED' }]);
+  const testAs = (testId) => ['RecordLabTest', testId, 'B40', 'S40', '2026-07-02', '{}', 'PASS', 'hash'];
+  await expectOk('T27 Full flow works when each user has the right role', async () => {
+    await call('prodOrg1', ...createBatch('B40'));
+    await call('prodOrg1', 'DispatchTransfer', 'B40', 'org1-packager', 10, 'DSP-40');
+    await call('packOrg1', 'ConfirmReceipt', 'B40', 10, 'true');
+    await call('labOrg2', ...testAs('LT40'));
+    await call('ctabOrg2', 'PublishApprovedBodies', 'v2026-4', bodies, 'CTAB-LIST-2026');
+    await call('certOrg2', ...certify('C40', 'B40'));
+    await call('packOrg1', ...packageLot('L40', 'B40', 10));
+    return (await verify('L40')).trusted === true;
+  });
+  await expectFail('N30 Laboratory cannot issue a certificate', 'labOrg2', 'ACCESS_DENIED', ...certify('C41', 'B40'));
+  await expectFail('N31 Certifier cannot approve itself in the CTAB list', 'certOrg2', 'ACCESS_DENIED', 'PublishApprovedBodies', 'v-fake', bodies, 'fake');
+  await expectFail('N32 Certifier cannot record a lab test', 'certOrg2', 'ACCESS_DENIED', ...testAs('LT42'));
+  await expectFail('N33 User without a role is refused', 'noRoleOrg2', 'ACCESS_DENIED', ...testAs('LT43'));
+  await expectFail('N34 Org1 user cannot claim to be a laboratory', 'fakeLabOrg1', 'ACCESS_DENIED', ...testAs('LT44'));
+  await expectFail('N35 Producer cannot package a lot', 'prodOrg1', 'ACCESS_DENIED', ...packageLot('L41', 'B40', 1));
 
   // recall propagation
   await call('insp', 'RecordInspection', 'I1', 'B1', 'adulteration suspected', 'false', 'true');

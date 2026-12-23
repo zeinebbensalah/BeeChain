@@ -1,0 +1,52 @@
+{
+ "date": "2026-12-23T16:59:12.694Z",
+ "target": {
+  "writeP95ms": 3000,
+  "tps": 50,
+  "success": 0.99,
+  "verifyP95ms": 500,
+  "recallP95ms": 1000,
+  "bytesPerTx": 10240
+ },
+ "data": {
+  "failed": 0,
+  "operations": {
+   "CreateBatch": {
+    "n": 40,
+    "p50": 1213.2,
+    "p95": 1490.4,
+    "max": 1506.1
+   },
+   "DispatchTransfer": {
+    "n": 40,
+    "p50": 1172.5,
+    "p95": 1351.6,
+    "max": 1357
+   },
+   "ConfirmReceipt": {
+    "n": 40,
+    "p50": 1182.5,
+    "p95": 1362.1,
+    "max": 1371.6
+   },
+   "RecordLabTest": {
+    "n": 40,
+    "p50": 1177.2,
+    "p95": 1285.7,
+    "max": 1294.8
+   },
+   "IssueCertificate": {
+    "n": 40,
+    "p50": 1203.4,
+    "p95": 1318.1,
+    "max": 1321.9
+   },
+   "PackageLot": {
+    "n": 40,
+    "p50": 1207.4,
+    "p95": 1240.6,
+    "max": 1268.9
+   }
+  }
+ }
+}

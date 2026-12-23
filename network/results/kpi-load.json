@@ -1,0 +1,205 @@
+{
+ "date": "2026-12-23T17:01:29.009Z",
+ "target": {
+  "writeP95ms": 3000,
+  "tps": 50,
+  "success": 0.99,
+  "verifyP95ms": 500,
+  "recallP95ms": 1000,
+  "bytesPerTx": 10240
+ },
+ "data": [
+  {
+   "rep": 1,
+   "rate": 10,
+   "sent": 100,
+   "committed": 100,
+   "success": 1,
+   "sentPerSec": 10.1,
+   "tps": 9.2,
+   "latency": {
+    "n": 100,
+    "p50": 618.8,
+    "p95": 1113.1,
+    "max": 1135.5
+   },
+   "errors": {}
+  },
+  {
+   "rep": 1,
+   "rate": 50,
+   "sent": 500,
+   "committed": 500,
+   "success": 1,
+   "sentPerSec": 50.1,
+   "tps": 49.5,
+   "latency": {
+    "n": 500,
+    "p50": 672.3,
+    "p95": 1122,
+    "max": 1293.8
+   },
+   "errors": {}
+  },
+  {
+   "rep": 1,
+   "rate": 100,
+   "sent": 1000,
+   "committed": 1000,
+   "success": 1,
+   "sentPerSec": 100.1,
+   "tps": 97.6,
+   "latency": {
+    "n": 1000,
+    "p50": 470.5,
+    "p95": 734.6,
+    "max": 952.2
+   },
+   "errors": {}
+  },
+  {
+   "rep": 1,
+   "rate": 200,
+   "sent": 2000,
+   "committed": 2000,
+   "success": 1,
+   "sentPerSec": 199.6,
+   "tps": 171.2,
+   "latency": {
+    "n": 2000,
+    "p50": 3062.2,
+    "p95": 4644,
+    "max": 6533.2
+   },
+   "errors": {}
+  },
+  {
+   "rep": 2,
+   "rate": 10,
+   "sent": 100,
+   "committed": 100,
+   "success": 1,
+   "sentPerSec": 10.1,
+   "tps": 9.1,
+   "latency": {
+    "n": 100,
+    "p50": 707.6,
+    "p95": 1238.4,
+    "max": 1440
+   },
+   "errors": {}
+  },
+  {
+   "rep": 2,
+   "rate": 50,
+   "sent": 500,
+   "committed": 500,
+   "success": 1,
+   "sentPerSec": 50.1,
+   "tps": 45.2,
+   "latency": {
+    "n": 500,
+    "p50": 688.5,
+    "p95": 1135.9,
+    "max": 1224.7
+   },
+   "errors": {}
+  },
+  {
+   "rep": 2,
+   "rate": 100,
+   "sent": 1000,
+   "committed": 1000,
+   "success": 1,
+   "sentPerSec": 100.1,
+   "tps": 98.5,
+   "latency": {
+    "n": 1000,
+    "p50": 440,
+    "p95": 676.4,
+    "max": 741.1
+   },
+   "errors": {}
+  },
+  {
+   "rep": 2,
+   "rate": 200,
+   "sent": 2000,
+   "committed": 2000,
+   "success": 1,
+   "sentPerSec": 200,
+   "tps": 183.1,
+   "latency": {
+    "n": 2000,
+    "p50": 1721.1,
+    "p95": 2288.1,
+    "max": 3050.8
+   },
+   "errors": {}
+  },
+  {
+   "rep": 3,
+   "rate": 10,
+   "sent": 100,
+   "committed": 100,
+   "success": 1,
+   "sentPerSec": 10.1,
+   "tps": 9.5,
+   "latency": {
+    "n": 100,
+    "p50": 637,
+    "p95": 1090.2,
+    "max": 1137.6
+   },
+   "errors": {}
+  },
+  {
+   "rep": 3,
+   "rate": 50,
+   "sent": 500,
+   "committed": 500,
+   "success": 1,
+   "sentPerSec": 50.1,
+   "tps": 49.3,
+   "latency": {
+    "n": 500,
+    "p50": 645.2,
+    "p95": 1091.7,
+    "max": 1191.7
+   },
+   "errors": {}
+  },
+  {
+   "rep": 3,
+   "rate": 100,
+   "sent": 1000,
+   "committed": 1000,
+   "success": 1,
+   "sentPerSec": 100.1,
+   "tps": 98.8,
+   "latency": {
+    "n": 1000,
+    "p50": 416.8,
+    "p95": 660.6,
+    "max": 923.8
+   },
+   "errors": {}
+  },
+  {
+   "rep": 3,
+   "rate": 200,
+   "sent": 2000,
+   "committed": 2000,
+   "success": 1,
+   "sentPerSec": 199.7,
+   "tps": 183.5,
+   "latency": {
+    "n": 2000,
+    "p50": 539,
+    "p95": 1630.3,
+    "max": 2185.6
+   },
+   "errors": {}
+  }
+ ]
+}

@@ -1,0 +1,46 @@
+{
+ "date": "2026-12-23T17:02:30.878Z",
+ "target": {
+  "writeP95ms": 3000,
+  "tps": 50,
+  "success": 0.99,
+  "verifyP95ms": 500,
+  "recallP95ms": 1000,
+  "bytesPerTx": 10240
+ },
+ "data": [
+  {
+   "users": 1,
+   "perSec": 107.3,
+   "errors": 0,
+   "latency": {
+    "n": 1073,
+    "p50": 8.3,
+    "p95": 16.9,
+    "max": 49.6
+   }
+  },
+  {
+   "users": 10,
+   "perSec": 378.1,
+   "errors": 0,
+   "latency": {
+    "n": 3788,
+    "p50": 24.9,
+    "p95": 41.1,
+    "max": 66.7
+   }
+  },
+  {
+   "users": 50,
+   "perSec": 551.9,
+   "errors": 0,
+   "latency": {
+    "n": 5542,
+    "p50": 84.9,
+    "p95": 136,
+    "max": 204
+   }
+  }
+ ]
+}
