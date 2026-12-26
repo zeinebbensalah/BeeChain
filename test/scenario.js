@@ -232,9 +232,9 @@ await expectOk(
     return r.trusted === false && r.flags.validCertificate === false;
   });
   await expectOk('T21 Recall reaches a lot with an Arabic ID', async () => {
-    await makeLot('B21', 'عسل1');
+    await makeLot('B21', 'ÃƒËœÃ‚Â¹ÃƒËœÃ‚Â³Ãƒâ„¢Ã¢â‚¬Å¾1');
     await inspect('I21', 'B21', 'false', 'true');
-    return (await verify('عسل1')).status === 'WITHDRAWN';
+    return (await verify('ÃƒËœÃ‚Â¹ÃƒËœÃ‚Â³Ãƒâ„¢Ã¢â‚¬Å¾1')).status === 'WITHDRAWN';
   });
 
   // ---- IDs, quantities and dates ----
@@ -261,9 +261,392 @@ await expectOk(
   await expectFail('N20 Batch without apiary rejected', 'prod', 'INVALID', ...createBatch('B31', { apiary: '' }));
   await expectFail('N21 Infinite quantity rejected', 'prod', 'INVALID', ...createBatch('B32', { kg: 'Infinity' }));
   await expectFail('N22 Impossible harvest date rejected', 'prod', 'INVALID', ...createBatch('B33', { date: '2026-02-31' }));
-  await expectFail('N23 Unreadable certificate expiry rejected', 'cert', 'INVALID', ...certify('C23', 'B30', 'not-a-date'));
+  
+// X2: Zero batch quantity rejected without ledger modification
+await expectOk(
+  'X2 Zero batch quantity rejected without ledger modification',
+  async () => {
+    const writesBefore = stats.writes;
+    const sizeBefore = state.size;
+    let error = null;
 
-  await expectOk('T22 Split of 0.3 kg into 0.1 + 0.2 empties the batch exactly', async () => {
+    try {
+      await call(
+        'prod',
+        'CreateBatch',
+        'X2-ZERO',
+        'AP-99',
+        'Beja',
+        '2026-06-15',
+        'thyme',
+        0,
+        'audit test'
+      );
+    } catch (e) {
+      error = e.message;
+    }
+
+    return (
+      error !== null &&
+      error.startsWith('INVALID') &&
+      stats.writes === writesBefore &&
+      state.size === sizeBefore
+    );
+  }
+);
+
+// X3: Invalid receipt must not cause partial ledger changes
+await expectOk(
+  'X3 Invalid receipt causes no partial ledger changes',
+  async () => {
+    await call(
+      'prod',
+      'CreateBatch',
+      'X3-BATCH',
+      'AP-X3',
+      'Beja',
+      '2026-06-15',
+      'thyme',
+      10,
+      'audit test'
+    );
+
+    await call(
+      'prod',
+      'DispatchTransfer',
+      'X3-BATCH',
+      'packager1',
+      10,
+      'DSP-X3'
+    );
+
+    const beforeWrites = stats.writes;
+    const beforeState = JSON.stringify([...state]);
+
+    let error = null;
+
+    try {
+      await call('pack', 'ConfirmReceipt', 'X3-BATCH', 11, 'true');
+    } catch (e) {
+      error = e.message;
+    }
+
+    return (
+      error !== null &&
+      error.startsWith('INVALID') &&
+      stats.writes === beforeWrites &&
+      JSON.stringify([...state]) === beforeState
+    );
+  }
+);
+
+// X4: Unauthorized receipt must not cause partial ledger changes
+await expectOk(
+  'X4 Unauthorized receipt causes no partial ledger changes',
+  async () => {
+    await call(
+      'prod',
+      'CreateBatch',
+      'X4-BATCH',
+      'AP-X4',
+      'Beja',
+      '2026-06-15',
+      'thyme',
+      10,
+      'audit test'
+    );
+
+    await call(
+      'prod',
+      'DispatchTransfer',
+      'X4-BATCH',
+      'packager1',
+      10,
+      'DSP-X4'
+    );
+
+    const beforeWrites = stats.writes;
+    const beforeState = JSON.stringify([...state]);
+
+    let error = null;
+
+    try {
+      await call('prod', 'ConfirmReceipt', 'X4-BATCH', 10, 'true');
+    } catch (e) {
+      error = e.message;
+    }
+
+    return (
+      error !== null &&
+      error.startsWith('ACCESS_DENIED') &&
+      stats.writes === beforeWrites &&
+      JSON.stringify([...state]) === beforeState
+    );
+  }
+);
+
+// X5: Invalid certificate date range must not cause partial ledger changes
+await expectOk(
+  'X5 Invalid certificate date range causes no partial ledger changes',
+  async () => {
+    await call(
+      'prod',
+      'CreateBatch',
+      'X5-BATCH',
+      'AP-X5',
+      'Beja',
+      '2026-06-15',
+      'thyme',
+      10,
+      'audit test'
+    );
+
+    await call(
+      'prod',
+      'DispatchTransfer',
+      'X5-BATCH',
+      'packager1',
+      10,
+      'DSP-X5'
+    );
+
+    await call(
+      'pack',
+      'ConfirmReceipt',
+      'X5-BATCH',
+      10,
+      'true'
+    );
+
+    await call(
+      'lab',
+      'RecordLabTest',
+      'LT-X5',
+      'X5-BATCH',
+      'S-X5',
+      '2026-06-20',
+      JSON.stringify({ HMF: 15 }),
+      'PASS',
+      'hash-X5'
+    );
+
+    const beforeWrites = stats.writes;
+    const beforeState = JSON.stringify([...state]);
+
+    let error = null;
+
+    try {
+      await call(
+        'cert',
+        'IssueCertificate',
+        'C-X5',
+        'X5-BATCH',
+        'ORGANIC',
+        'apiary',
+        '2026-06-25',
+        '2026-06-24',
+        'AUD-X5',
+        'hash-X5'
+      );
+    } catch (e) {
+      error = e.message;
+    }
+
+    return (
+      error !== null &&
+      error.startsWith('INVALID') &&
+      stats.writes === beforeWrites &&
+      JSON.stringify([...state]) === beforeState
+    );
+  }
+);
+// X6: Batch creation timestamp must match Fabric transaction timestamp
+await expectOk(
+  'X6 Batch creation timestamp matches Fabric transaction timestamp',
+  async () => {
+    const expectedTimestamp = new Date((clock + 60) * 1000).toISOString();
+
+    const batch = await call(
+      'prod',
+      'CreateBatch',
+      'X6-BATCH',
+      'AP-X6',
+      'Beja',
+      '2026-06-15',
+      'thyme',
+      10,
+      'timestamp audit test'
+    );
+
+    return (
+      batch.createdAt === expectedTimestamp &&
+      !Number.isNaN(Date.parse(batch.createdAt)) &&
+      new Date(batch.createdAt).toISOString() === batch.createdAt
+    );
+  }
+);
+// X7: Duplicate laboratory event ID cannot overwrite original record
+await expectOk(
+  'X7 Duplicate laboratory event ID cannot overwrite original record',
+  async () => {
+    await call(
+      'prod',
+      'CreateBatch',
+      'X7-BATCH',
+      'AP-X7',
+      'Beja',
+      '2026-06-15',
+      'thyme',
+      10,
+      'event integrity audit'
+    );
+
+    const first = await call(
+      'lab',
+      'RecordLabTest',
+      'X7-LAB',
+      'X7-BATCH',
+      'S-X7',
+      '2026-06-20',
+      JSON.stringify({ HMF: 12 }),
+      'PASS',
+      'hash-original'
+    );
+
+    const key = '\u0000ev\u0000X7-BATCH\u0000labtest\u0000X7-LAB\u0000';
+    const originalStored = state.get(key);
+    const originalWrites = stats.writes;
+
+    let error = null;
+
+    try {
+      await call(
+        'lab',
+        'RecordLabTest',
+        'X7-LAB',
+        'X7-BATCH',
+        'S-X7-ALTERED',
+        '2026-06-21',
+        JSON.stringify({ HMF: 99 }),
+        'FAIL',
+        'hash-altered'
+      );
+    } catch (e) {
+      error = e.message;
+    }
+
+    return (
+      error !== null &&
+      error.startsWith('EXISTS: labtest X7-LAB') &&
+      stats.writes === originalWrites &&
+      state.get(key) === originalStored &&
+      originalStored === JSON.stringify(first)
+    );
+  }
+);
+// X8: Only the original certificate issuer can revoke it
+await expectOk(
+  'X8 Unauthorized certificate revocation is rejected without modifying certificate',
+  async () => {
+    await call(
+      'prod',
+      'CreateBatch',
+      'X8-BATCH',
+      'AP-X8',
+      'Beja',
+      '2026-06-15',
+      'thyme',
+      10,
+      'certificate authorization audit'
+    );
+
+    await call(
+      'lab',
+      'RecordLabTest',
+      'X8-LAB',
+      'X8-BATCH',
+      'S-X8',
+      '2026-06-20',
+      JSON.stringify({ HMF: 12 }),
+      'PASS',
+      'hash-x8'
+    );
+
+    const first = await call(
+      'cert',
+      'IssueCertificate',
+      'X8-CERT',
+      'X8-BATCH',
+      'ORGANIC',
+      'apiary',
+      '2026-06-25',
+      '2027-06-25',
+      'AUD-X8',
+      'hash-cert-x8'
+    );
+
+    const key = '\u0000ev\u0000X8-BATCH\u0000cert\u0000X8-CERT\u0000';
+    const originalStored = state.get(key);
+    const originalWrites = stats.writes;
+
+    let error = null;
+
+    try {
+      await call('certX', 'RevokeCertificate', 'X8-CERT', 'X8-BATCH');
+    } catch (e) {
+      error = e.message;
+    }
+
+    const storedAfterAttempt = state.get(key);
+    const certificateAfterAttempt = JSON.parse(storedAfterAttempt);
+
+    return (
+      error !== null &&
+      error.startsWith('ACCESS_DENIED: only the issuer can revoke') &&
+      stats.writes === originalWrites &&
+      storedAfterAttempt === originalStored &&
+      originalStored === JSON.stringify(first) &&
+      certificateAfterAttempt.certStatus === 'VALID'
+    );
+  }
+);
+await expectFail('N23 Unreadable certificate expiry rejected', 'cert', 'INVALID', ...certify('C23', 'B30', 'not-a-date'));
+
+  // ---- AUDIT SECURITY TESTS ----
+
+  // X1: Negative batch quantity must be rejected without changing ledger state
+  await expectOk(
+    'X1 Negative batch quantity rejected without ledger modification',
+    async () => {
+      const writesBefore = stats.writes;
+      const sizeBefore = state.size;
+      let error = null;
+
+      try {
+        await call(
+          'prod',
+          'CreateBatch',
+          'X1-NEG',
+          'AP-99',
+          'Beja',
+          '2026-06-15',
+          'thyme',
+          -5,
+          'audit test'
+        );
+      } catch (e) {
+        error = e.message;
+      }
+
+      return (
+        error !== null &&
+        error.startsWith('INVALID') &&
+        stats.writes === writesBefore &&
+        state.size === sizeBefore
+      );
+    }
+  );
+    await expectOk('T22 Split of 0.3 kg into 0.1 + 0.2 empties the batch exactly', async () => {
     await batchAtPackager('B34', 0.3);
     await labTest('LT34', 'B34', 'PASS');
     await call('pack', ...packageLot('L34a', 'B34', 0.1));

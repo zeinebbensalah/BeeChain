@@ -206,9 +206,49 @@
    "note": "INVALID: harvestDate must be a real date (YYYY-MM-DD)"
   },
   {
+   "name": "X2 Zero batch quantity rejected without ledger modification",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "X3 Invalid receipt causes no partial ledger changes",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "X4 Unauthorized receipt causes no partial ledger changes",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "X5 Invalid certificate date range causes no partial ledger changes",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "X6 Batch creation timestamp matches Fabric transaction timestamp",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "X7 Duplicate laboratory event ID cannot overwrite original record",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "X8 Unauthorized certificate revocation is rejected without modifying certificate",
+   "pass": true,
+   "note": "ok"
+  },
+  {
    "name": "N23 Unreadable certificate expiry rejected",
    "pass": true,
    "note": "INVALID: expiryDate must be a real date (YYYY-MM-DD)"
+  },
+  {
+   "name": "X1 Negative batch quantity rejected without ledger modification",
+   "pass": true,
+   "note": "ok"
   },
   {
    "name": "T22 Split of 0.3 kg into 0.1 + 0.2 empties the batch exactly",
@@ -311,11 +351,11 @@
    "note": "ok"
   }
  ],
- "pass": 62,
- "total": 62,
- "invocations": 121,
- "stateReads": 301,
- "stateWrites": 156,
- "meanMs": 0.145,
- "p95Ms": 0.24
+ "pass": 70,
+ "total": 70,
+ "invocations": 135,
+ "stateReads": 338,
+ "stateWrites": 174,
+ "meanMs": 0.201,
+ "p95Ms": 0.34
 }

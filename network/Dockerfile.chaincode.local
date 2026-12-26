@@ -1,0 +1,8 @@
+# The BeeChain smart contract, run as a service that the peers call
+FROM node:22-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY lib/beechain.js lib/
+# setup.sh writes the package ID once the contract is installed on the peer
+CMD ["sh","-c","until [ -s /net/ccid-$ORG ]; do sleep 1; done; exec npx fabric-chaincode-node server --chaincode-address 0.0.0.0:9999 --chaincode-id $(cat /net/ccid-$ORG)"]
