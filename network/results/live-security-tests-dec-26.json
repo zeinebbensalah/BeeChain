@@ -1,0 +1,130 @@
+﻿{
+  "project": "BeeChain",
+  "test_date": "2026-12-26",
+  "environment": {
+    "blockchain": "Hyperledger Fabric",
+    "channel": "honey",
+    "chaincode": "beechain",
+    "organizations": [
+      "Org1MSP",
+      "Org2MSP"
+    ],
+    "network_setup": "Docker Compose rebuild; setup reported BeeChain network ready"
+  },
+  "test_type": "Manual live Fabric tests",
+  "note": "These observations are separate from the 62 automated tests and 20 real-network scenarios already recorded in the repository.",
+  "results": [
+    {
+      "id": "M01",
+      "action": "Create batch with valid data",
+      "observed": "ACCEPTED",
+      "assessment": "Expected behavior"
+    },
+    {
+      "id": "M02",
+      "action": "Create batch with honeyType set to <b>hello</b>",
+      "observed": "ACCEPTED",
+      "assessment": "Input-validation observation; not confirmed XSS"
+    },
+    {
+      "id": "M03",
+      "action": "Record laboratory PASS result on TEST1",
+      "observed": "ACCEPTED",
+      "assessment": "Expected behavior"
+    },
+    {
+      "id": "M04",
+      "action": "Record laboratory FAIL result on TEST1",
+      "observed": "ACCEPTED",
+      "assessment": "Expected behavior"
+    },
+    {
+      "id": "M05",
+      "action": "Retailer reads TEST1 provenance after FAIL",
+      "observed": "FAILED_TEST",
+      "assessment": "Expected behavior"
+    },
+    {
+      "id": "M06",
+      "action": "Record later laboratory PASS result on TEST1",
+      "observed": "ACCEPTED",
+      "assessment": "Expected behavior"
+    },
+    {
+      "id": "M07",
+      "action": "Retailer reads TEST1 provenance after later PASS",
+      "observed": "TESTED",
+      "assessment": "Expected behavior; confirm intended policy for historical FAIL results"
+    },
+    {
+      "id": "M08",
+      "action": "Create batch with negative quantity",
+      "observed": "REFUSED",
+      "error": "INVALID: quantityKg must be a number > 0",
+      "assessment": "Expected validation protection"
+    },
+    {
+      "id": "M09",
+      "action": "Create duplicate batch TEST1",
+      "observed": "REFUSED",
+      "error": "EXISTS: batch TEST1",
+      "assessment": "Expected duplicate protection"
+    },
+    {
+      "id": "M10",
+      "action": "Retailer attempts RecordLabTest",
+      "observed": "REFUSED",
+      "error": "ACCESS_DENIED: Org1MSP user with role RetailerMSP cannot perform this action",
+      "assessment": "Expected role-based access restriction"
+    },
+    {
+      "id": "M11",
+      "action": "Publish approved CTAB body, issue certificate C-TEST, verify product",
+      "observed": "trusted = true",
+      "assessment": "Expected certificate verification result"
+    },
+    {
+      "id": "M12",
+      "action": "Record laboratory PASS result on TEST2",
+      "observed": "ACCEPTED",
+      "assessment": "Expected behavior"
+    }
+  ],
+  "security_observations": [
+    {
+      "issue": "HTML-like input accepted in honeyType",
+      "severity": "Unclassified",
+      "status": "Requires investigation",
+      "details": "Acceptance alone does not establish XSS. Check field validation and output encoding wherever this value is displayed."
+    },
+    {
+      "issue": "Later PASS changes provenance status after an earlier FAIL",
+      "severity": "Business-rule review",
+      "status": "Requires policy confirmation",
+      "details": "Confirm whether the latest result should supersede previous failures or whether historical failures should continue to affect trust."
+    }
+  ],
+  "existing_test_suites": {
+    "automated": {
+      "passed": 62,
+      "total": 62,
+      "invocations": 121,
+      "state_reads": 301,
+      "state_writes": 156,
+      "mean_ms": 0.145,
+      "p95_ms": 0.24
+    },
+    "real_fabric_scenario": {
+      "date": "2026-12-23",
+      "passed": 20,
+      "total": 20
+    },
+    "note": "Existing suite results are included for context and are not part of the manual test count."
+  },
+  "limitations": [
+    "Manual command-driven tests only.",
+    "No complete penetration test was performed.",
+    "HTML-like input acceptance was not verified as an exploitable XSS vulnerability.",
+    "Not all chaincode functions or deployment configurations were tested in this manual run."
+  ]
+}
