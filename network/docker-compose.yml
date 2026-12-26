@@ -1,42 +1,86 @@
 # BeeChain on a real Hyperledger Fabric network (demonstration, one machine).
 # Start: docker compose up -d --build     Remove everything: docker compose down -v
+# Each container only mounts the keys it needs. The volume "pub" holds public certificates only.
 name: beechain
 
 x-ca: &ca
   image: hyperledger/fabric-ca:1.5
-  command: fabric-ca-server start -b admin:adminpw
+  command: sh /network/ca.sh
 x-orderer: &orderer
   image: hyperledger/fabric-orderer:2.5
-  volumes: [ "net:/net" ]
   depends_on: { enroll: { condition: service_completed_successfully } }
 x-peer: &peer
   image: hyperledger/fabric-peer:2.5
-  volumes: [ "net:/net" ]
   depends_on: { enroll: { condition: service_completed_successfully } }
 x-chaincode: &chaincode
   build: { context: .., dockerfile: network/Dockerfile.chaincode }
   image: beechain-chaincode
-  volumes: [ "net:/net" ]
+  depends_on: { enroll: { condition: service_completed_successfully } }
 
 services:
   ca-orderer:
     <<: *ca
-    environment: { FABRIC_CA_SERVER_CA_NAME: ca-orderer, FABRIC_CA_SERVER_CSR_CN: ca-orderer }
+    hostname: ca-orderer
+    environment: { FABRIC_CA_SERVER_CA_NAME: ca-orderer, FABRIC_CA_SERVER_CSR_CN: ca-orderer, FABRIC_CA_SERVER_CSR_HOSTS: "ca-orderer,localhost", FABRIC_CA_SERVER_TLS_ENABLED: "true" }
+    volumes: [ "ca-orderer:/ca", ".:/network:ro" ]
   ca-org1:
     <<: *ca
-    environment: { FABRIC_CA_SERVER_CA_NAME: ca-org1, FABRIC_CA_SERVER_CSR_CN: ca-org1 }
+    hostname: ca-org1
+    environment: { FABRIC_CA_SERVER_CA_NAME: ca-org1, FABRIC_CA_SERVER_CSR_CN: ca-org1, FABRIC_CA_SERVER_CSR_HOSTS: "ca-org1,localhost", FABRIC_CA_SERVER_TLS_ENABLED: "true" }
+    volumes: [ "ca-org1:/ca", ".:/network:ro" ]
   ca-org2:
     <<: *ca
-    environment: { FABRIC_CA_SERVER_CA_NAME: ca-org2, FABRIC_CA_SERVER_CSR_CN: ca-org2 }
+    hostname: ca-org2
+    environment: { FABRIC_CA_SERVER_CA_NAME: ca-org2, FABRIC_CA_SERVER_CSR_CN: ca-org2, FABRIC_CA_SERVER_CSR_HOSTS: "ca-org2,localhost", FABRIC_CA_SERVER_TLS_ENABLED: "true" }
+    volumes: [ "ca-org2:/ca", ".:/network:ro" ]
+  ca-lab:
+    <<: *ca
+    hostname: ca-lab
+    environment: { FABRIC_CA_SERVER_CA_NAME: ca-lab, FABRIC_CA_SERVER_CSR_CN: ca-lab, FABRIC_CA_SERVER_CSR_HOSTS: "ca-lab,localhost", FABRIC_CA_SERVER_TLS_ENABLED: "true" }
+    volumes: [ "ca-lab:/ca", ".:/network:ro" ]
+  ca-cert:
+    <<: *ca
+    hostname: ca-cert
+    environment: { FABRIC_CA_SERVER_CA_NAME: ca-cert, FABRIC_CA_SERVER_CSR_CN: ca-cert, FABRIC_CA_SERVER_CSR_HOSTS: "ca-cert,localhost", FABRIC_CA_SERVER_TLS_ENABLED: "true" }
+    volumes: [ "ca-cert:/ca", ".:/network:ro" ]
+  ca-ctab:
+    <<: *ca
+    hostname: ca-ctab
+    environment: { FABRIC_CA_SERVER_CA_NAME: ca-ctab, FABRIC_CA_SERVER_CSR_CN: ca-ctab, FABRIC_CA_SERVER_CSR_HOSTS: "ca-ctab,localhost", FABRIC_CA_SERVER_TLS_ENABLED: "true" }
+    volumes: [ "ca-ctab:/ca", ".:/network:ro" ]
+  ca-insspa:
+    <<: *ca
+    hostname: ca-insspa
+    environment: { FABRIC_CA_SERVER_CA_NAME: ca-insspa, FABRIC_CA_SERVER_CSR_CN: ca-insspa, FABRIC_CA_SERVER_CSR_HOSTS: "ca-insspa,localhost", FABRIC_CA_SERVER_TLS_ENABLED: "true" }
+    volumes: [ "ca-insspa:/ca", ".:/network:ro" ]
 
-  enroll:
+  enroll: # creates the certificates once, then stops
     image: hyperledger/fabric-ca:1.5
     command: sh /network/enroll.sh
-    volumes: [ "net:/net", ".:/network:ro" ]
-    depends_on: [ ca-orderer, ca-org1, ca-org2 ]
+    volumes:
+      - .:/network:ro
+      - pub:/net/pub
+      - orderer1:/net/orderer/orderer1
+      - orderer2:/net/orderer/orderer2
+      - orderer3:/net/orderer/orderer3
+      - peer-org1:/net/org1/peer-org1
+      - peer-org2:/net/org2/peer-org2
+      - chaincode-org1:/net/org1/chaincode-org1
+      - chaincode-org2:/net/org2/chaincode-org2
+      - admins:/net/admins
+      - users:/net/users
+      - ca-orderer:/ca/orderer:ro
+      - ca-org1:/ca/org1:ro
+      - ca-org2:/ca/org2:ro
+      - ca-lab:/ca/lab:ro
+      - ca-cert:/ca/cert:ro
+      - ca-ctab:/ca/ctab:ro
+      - ca-insspa:/ca/insspa:ro
+    depends_on: [ ca-orderer, ca-org1, ca-org2, ca-lab, ca-cert, ca-ctab, ca-insspa ]
 
   orderer1:
     <<: *orderer
+    volumes: [ "orderer1:/net/orderer/orderer1:ro" ]
     environment:
       FABRIC_LOGGING_SPEC: "WARN:orderer.consensus.etcdraft=INFO"
       ORDERER_GENERAL_LISTENADDRESS: 0.0.0.0
@@ -61,6 +105,7 @@ services:
       ORDERER_ADMIN_TLS_CLIENTAUTHREQUIRED: "true"
   orderer2:
     <<: *orderer
+    volumes: [ "orderer2:/net/orderer/orderer2:ro" ]
     environment:
       FABRIC_LOGGING_SPEC: "WARN:orderer.consensus.etcdraft=INFO"
       ORDERER_GENERAL_LISTENADDRESS: 0.0.0.0
@@ -85,6 +130,7 @@ services:
       ORDERER_ADMIN_TLS_CLIENTAUTHREQUIRED: "true"
   orderer3:
     <<: *orderer
+    volumes: [ "orderer3:/net/orderer/orderer3:ro" ]
     environment:
       FABRIC_LOGGING_SPEC: "WARN:orderer.consensus.etcdraft=INFO"
       ORDERER_GENERAL_LISTENADDRESS: 0.0.0.0
@@ -109,6 +155,7 @@ services:
       ORDERER_ADMIN_TLS_CLIENTAUTHREQUIRED: "true"
   peer-org1:
     <<: *peer
+    volumes: [ "peer-org1:/net/org1/peer-org1:ro" ]
     environment:
       FABRIC_LOGGING_SPEC: WARN
       CORE_PEER_ID: peer-org1
@@ -126,6 +173,7 @@ services:
       CHAINCODE_AS_A_SERVICE_BUILDER_CONFIG: '{"peername":"peer-org1"}'
   peer-org2:
     <<: *peer
+    volumes: [ "peer-org2:/net/org2/peer-org2:ro" ]
     environment:
       FABRIC_LOGGING_SPEC: WARN
       CORE_PEER_ID: peer-org2
@@ -145,20 +193,38 @@ services:
   chaincode-org1:
     <<: *chaincode
     environment: { ORG: org1 }
+    volumes: [ "chaincode-org1:/tls:ro", "pub:/net/pub:ro" ]
   chaincode-org2:
     <<: *chaincode
     environment: { ORG: org2 }
+    volumes: [ "chaincode-org2:/tls:ro", "pub:/net/pub:ro" ]
 
-  setup:
+  setup: # creates the channel and installs the contract, then stops
     image: hyperledger/fabric-tools:2.5
     command: bash /network/setup.sh
-    volumes: [ "net:/net", ".:/network:ro" ]
+    volumes: [ "pub:/net/pub", "admins:/net/admins:ro", ".:/network:ro" ]
     depends_on: [ orderer1, orderer2, orderer3, peer-org1, peer-org2, chaincode-org1, chaincode-org2 ]
 
-  client:
+  client: # test tool: it plays every user, so it is the only one that mounts all the user keys
     build: { context: .., dockerfile: network/Dockerfile.client }
     profiles: [ tools ]
-    volumes: [ "net:/net:ro", "./results:/results" ]
+    volumes: [ "pub:/net/pub:ro", "users:/net/users:ro", "../test/results:/results" ]
 
 volumes:
-  net:
+  pub:
+  admins:
+  users:
+  orderer1:
+  orderer2:
+  orderer3:
+  peer-org1:
+  peer-org2:
+  chaincode-org1:
+  chaincode-org2:
+  ca-orderer:
+  ca-org1:
+  ca-org2:
+  ca-lab:
+  ca-cert:
+  ca-ctab:
+  ca-insspa:

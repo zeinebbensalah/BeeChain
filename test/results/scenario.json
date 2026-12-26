@@ -1,0 +1,217 @@
+{
+ "date": "2026-12-26T18:20:51.557Z",
+ "pass": 42,
+ "total": 42,
+ "results": [
+  {
+   "name": "R1 Producer creates a batch",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R2 Transfer to the collection center",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R3 Untested batch cannot be certified",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, BLOCKED: the laboratory results do not allow a certificate"
+  },
+  {
+   "name": "R4 Laboratory records PASS",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R5 Approved body certifies",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R6 Transfer to the packager",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R7 Dilution refused (120 kg from 100 kg)",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, MASS_BALANCE: packaged quantity exceeds input quantity (possible adulteration)"
+  },
+  {
+   "name": "R8 Packager creates the lot",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R9 Consumer sees trusted = true",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R10 Laboratory cannot certify",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, ACCESS_DENIED: LabMSP user with role LabMSP cannot perform this action"
+  },
+  {
+   "name": "R11 Certifier cannot edit the CTAB list",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, ACCESS_DENIED: CertBodyMSP user with role CertBodyMSP cannot perform this action"
+  },
+  {
+   "name": "R12 Certifier cannot record a lab test",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, ACCESS_DENIED: CertBodyMSP user with role CertBodyMSP cannot perform this action"
+  },
+  {
+   "name": "R13 User without a role is refused",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, ACCESS_DENIED: Org2MSP user with role Org2MSP cannot perform this action"
+  },
+  {
+   "name": "R14 Consumer cannot write",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, ACCESS_DENIED: Org1MSP user with role none cannot perform this action"
+  },
+  {
+   "name": "R15 One organization alone cannot approve a transaction",
+   "pass": true,
+   "note": "ENDORSEMENT_POLICY_FAILURE"
+  },
+  {
+   "name": "R16 Same stock used twice at the same time: only one lot is created",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R17 Both organizations hold the same data",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R18 Later lab FAIL removes trust",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R19 Recall of the batch reaches the lot (Arabic ID)",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R20 Recalled lot cannot be dispatched",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, BLOCKED: asset withdrawn/recalled"
+  },
+  {
+   "name": "R21 Batch ID sent as a list is refused (no double use of stock)",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, INVALID: batchId must be text"
+  },
+  {
+   "name": "R22 Recall flag TRUE is refused, not read as no recall",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, INVALID: recall must be true or false"
+  },
+  {
+   "name": "R23 Withdrawn batch cannot be certified",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, BLOCKED: asset is withdrawn by a recall"
+  },
+  {
+   "name": "R24 User of Org2 with a laboratory badge is refused",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, ACCESS_DENIED: Org2MSP user with role Org2MSP cannot perform this action"
+  },
+  {
+   "name": "R25 Harvest date in the future refused",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, INVALID: harvestDate is in the future"
+  },
+  {
+   "name": "R26 After a FAIL, one laboratory alone is not enough",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, BLOCKED: the laboratory results do not allow a certificate"
+  },
+  {
+   "name": "R27 A second laboratory confirms: the batch can be certified",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R28 Laboratory report used twice refused",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, EXISTS: this laboratory report was already used"
+  },
+  {
+   "name": "R29 Empty laboratory result refused",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, INVALID: at least one laboratory measurement is required, and none may be empty"
+  },
+  {
+   "name": "R30 Unexplained packing loss refused",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, LOSS: 10 kg are missing, more than 10% of the honey used; a reason is required"
+  },
+  {
+   "name": "R31 Explained packing loss accepted",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R32 Consumer is warned about a suspended certifier",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R33 Consumer does not see quantities",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R34 Recall of a lot reaches its batch and the other lot",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R35 INSSPA lifts a mistaken recall",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R36 A colleague takes over an asset with the approval of INSSPA",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "R37 Sample taken before the harvest refused",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, DATE_ORDER: samplingDate 2026-12-25 is before harvestDate 2026-12-26"
+  },
+  {
+   "name": "R38 Packaging before the harvest refused",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, DATE_ORDER: packagingDate 2026-12-25 is before harvestDate 2026-12-26"
+  },
+  {
+   "name": "R39 PASS without moisture or HMF refused",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, INVALID: a PASS needs moisture and HMF, written as numbers"
+  },
+  {
+   "name": "R40 PASS above the honey limits refused",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, LAB_LIMIT: a PASS needs moisture up to 20% and HMF up to 40 mg/kg"
+  },
+  {
+   "name": "R41 Report fingerprint \"hash\" refused",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, INVALID: reportHash must be a SHA-256 fingerprint (64 characters, 0-9 and a-f)"
+  },
+  {
+   "name": "R42 HTML code as honey type refused",
+   "pass": true,
+   "note": "10 ABORTED: failed to endorse transaction, see attached details for more info | chaincode response 500, INVALID: honeyType must not contain < or >"
+  }
+ ]
+}

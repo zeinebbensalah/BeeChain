@@ -1,6 +1,7 @@
 'use strict';
 // KPI measurements on the real network. Usage: node kpi.js journeys | load | reads | recall | failover [seconds]
-const { user, submit, read, reason, close, save } = require('./fabric');
+const { user, submit, submitRetry, read, reason, close, save } = require('./fabric');
+const { createHash } = require('crypto');
 // Targets, fixed before measuring
 const TARGET = { writeP95ms: 3000, tps: 50, success: 0.99, verifyP95ms: 500, recallP95ms: 1000, bytesPerTx: 10240 };
 const run = Date.now().toString(36), today = new Date().toISOString().slice(0, 10), next = new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10);
@@ -17,9 +18,9 @@ async function journey(b, T = {}, used = 100) {
   await op('CreateBatch', () => create(b));
   await op('DispatchTransfer', () => submit('producer', 'DispatchTransfer', b, packager, 100, 'D'));
   await op('ConfirmReceipt', () => submit('packager', 'ConfirmReceipt', b, 100, 'true'));
-  await op('RecordLabTest', () => submit('lab', 'RecordLabTest', 'T', b, 'S', today, '{"moisture":17.8,"HMF":12}', 'PASS', 'a'.repeat(64)));
+  await op('RecordLabTest', () => submit('lab', 'RecordLabTest', 'T', b, 'S', today, '{"moisture":17.8,"HMF":12}', 'PASS', createHash('sha256').update(b).digest('hex')));
   await op('IssueCertificate', () => submit('cert', 'IssueCertificate', 'C', b, 'ORGANIC', 'apiary', today, next, 'AUD', 'b'.repeat(64)));
-  if (used) await op('PackageLot', () => submit('packager', 'PackageLot', 'L-' + b, JSON.stringify([{ batchId: b, usedKg: used }]), today, used, 'x'));
+  if (used) await op('PackageLot', () => submit('packager', 'PackageLot', 'L-' + b, JSON.stringify([{ batchId: b, usedKg: used }]), today, used, 'x', ''));
 }
 const publish = () => submit('ctab', 'PublishApprovedBodies', run, JSON.stringify([{ id: certId, scope: ['ORGANIC'], status: 'APPROVED' }]), 'CTAB');
 
@@ -52,13 +53,13 @@ const parts = {
     }
     return out;
   },
-  async recall() { // the recall scans every lot of the ledger: how does its cost grow?
+  async recall() { // the recall uses an index from batch to lots: does its cost depend on the size of the ledger?
     await publish(); const batches = Array.from({ length: 150 }, (_, i) => `Q${run}-${i}`), out = []; let added = 0, failed = 0;
     for (let i = 0; i < 150; i += 50) await Promise.all(batches.slice(i, i + 50).map(b => journey(b, {}, 0)));
     const measure = async () => { const lat = []; for (let i = 0; i < 20; i++) await timed(lat, () => read('insspa', 'RecordInspection', 'I' + i, batches[0], 'x', 'false', 'true')); out.push({ lotsAdded: added, latency: stats(lat) }); console.log(JSON.stringify(out.at(-1))); };
     await measure();
     for (let r = 0; r < 12; r++) {
-      await Promise.all(batches.map((b, i) => submit('packager', 'PackageLot', `${b}-L${r}`, JSON.stringify([{ batchId: b, usedKg: 1 }]), today, 1, 'x').then(() => added++, () => failed++)));
+      await Promise.all(batches.map((b, i) => submit('packager', 'PackageLot', `${b}-L${r}`, JSON.stringify([{ batchId: b, usedKg: 1 }]), today, 1, 'x', '').then(() => added++, () => failed++)));
       if ([1, 5, 11].includes(r)) await measure();
     }
     const t = []; await timed(t, () => submit('insspa', 'RecordInspection', 'REAL', batches[0], 'x', 'false', 'true'));
@@ -66,7 +67,7 @@ const parts = {
   },
   async failover(secs = 60) { // 5 transactions per second while containers are stopped from outside
     const log = [], all = [], t0 = performance.now(); console.log('START');
-    for (let i = 0; i < secs * 5; i++) { const at = (performance.now() - t0) / 1000; all.push(timed(null, () => create(`F${run}-${i}`)).then(() => log.push({ at, done: (performance.now() - t0) / 1000, ok: true }), e => log.push({ i, at, done: (performance.now() - t0) / 1000, ok: false, why: reason(e).slice(0, 160) }))); await sleep(200); }
+    for (let i = 0; i < secs * 5; i++) { const at = (performance.now() - t0) / 1000; all.push(timed(null, () => submitRetry('producer', 'CreateBatch', [`F${run}-${i}`, 'AP-07', 'Beja', today, 'thyme', 100, 'x'])).then(() => log.push({ at, done: (performance.now() - t0) / 1000, ok: true }), e => log.push({ i, at, done: (performance.now() - t0) / 1000, ok: false, why: reason(e).slice(0, 160) }))); await sleep(200); }
     await Promise.all(all); await sleep(3000);
     // A failed answer does not say whether the transaction was written: look in the ledger
     for (const x of log.filter(x => !x.ok)) x.onLedger = await read('consumer', 'GetProvenance', `F${run}-${x.i}`).then(() => true, () => false);

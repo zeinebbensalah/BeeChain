@@ -156,7 +156,7 @@
    "note": "ok"
   },
   {
-   "name": "T18 Lab FAIL on the lot removes trust, later PASS restores it",
+   "name": "T18 Lab FAIL on the lot removes trust, PASS from two laboratories restores it",
    "pass": true,
    "note": "ok"
   },
@@ -263,12 +263,12 @@
   {
    "name": "N24 Untested batch cannot be certified",
    "pass": true,
-   "note": "BLOCKED: the latest laboratory result is not PASS"
+   "note": "BLOCKED: the laboratory results do not allow a certificate"
   },
   {
    "name": "N25 Batch that failed its lab test cannot be certified",
    "pass": true,
-   "note": "BLOCKED: the latest laboratory result is not PASS"
+   "note": "BLOCKED: the laboratory results do not allow a certificate"
   },
   {
    "name": "T24 Certificate stays valid after its issuer is suspended",
@@ -313,22 +313,22 @@
   {
    "name": "N30 Laboratory cannot issue a certificate",
    "pass": true,
-   "note": "ACCESS_DENIED: Org2MSP user with role LabMSP cannot perform this action"
+   "note": "ACCESS_DENIED: LabMSP user with role LabMSP cannot perform this action"
   },
   {
    "name": "N31 Certifier cannot approve itself in the CTAB list",
    "pass": true,
-   "note": "ACCESS_DENIED: Org2MSP user with role CertBodyMSP cannot perform this action"
+   "note": "ACCESS_DENIED: CertBodyMSP user with role CertBodyMSP cannot perform this action"
   },
   {
    "name": "N32 Certifier cannot record a lab test",
    "pass": true,
-   "note": "ACCESS_DENIED: Org2MSP user with role CertBodyMSP cannot perform this action"
+   "note": "ACCESS_DENIED: CertBodyMSP user with role CertBodyMSP cannot perform this action"
   },
   {
    "name": "N33 User without a role is refused",
    "pass": true,
-   "note": "ACCESS_DENIED: Org2MSP user with role none cannot perform this action"
+   "note": "ACCESS_DENIED: Org2MSP user with role Org2MSP cannot perform this action"
   },
   {
    "name": "N34 Org1 user cannot claim to be a laboratory",
@@ -341,6 +341,246 @@
    "note": "ACCESS_DENIED: Org1MSP user with role ProducerMSP cannot perform this action"
   },
   {
+   "name": "N36 Batch ID sent as a list is refused ([\"B\"] and \"B\" build one key)",
+   "pass": true,
+   "note": "INVALID: batchId must be text"
+  },
+  {
+   "name": "N37 Recall flag must be true or false (\"TRUE\" is not silently false)",
+   "pass": true,
+   "note": "INVALID: recall must be true or false"
+  },
+  {
+   "name": "N38 Compliance flag must be true or false (\"yes\" is refused)",
+   "pass": true,
+   "note": "INVALID: compliant must be true or false"
+  },
+  {
+   "name": "N39 Withdrawn batch cannot be certified",
+   "pass": true,
+   "note": "BLOCKED: asset is withdrawn by a recall"
+  },
+  {
+   "name": "N40 After a FAIL, one laboratory alone cannot make a batch certifiable",
+   "pass": true,
+   "note": "BLOCKED: the laboratory results do not allow a certificate"
+  },
+  {
+   "name": "N41 After a FAIL, one laboratory alone cannot make a batch packageable",
+   "pass": true,
+   "note": "BLOCKED: batch B50 has not passed laboratory testing"
+  },
+  {
+   "name": "T28 A second laboratory confirms the PASS: the batch can be used again",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N42 Empty laboratory result refused",
+   "pass": true,
+   "note": "INVALID: at least one laboratory measurement is required, and none may be empty"
+  },
+  {
+   "name": "N43 Laboratory result with an empty value refused",
+   "pass": true,
+   "note": "INVALID: at least one laboratory measurement is required, and none may be empty"
+  },
+  {
+   "name": "N44 Laboratory report used twice refused",
+   "pass": true,
+   "note": "EXISTS: this laboratory report was already used"
+  },
+  {
+   "name": "N45 Sampling date in the future refused",
+   "pass": true,
+   "note": "INVALID: samplingDate is in the future"
+  },
+  {
+   "name": "N46 Harvest date in the future refused",
+   "pass": true,
+   "note": "INVALID: harvestDate is in the future"
+  },
+  {
+   "name": "N47 CTAB list with an unknown status refused",
+   "pass": true,
+   "note": "INVALID: each body needs an id, a scope list and the status APPROVED or SUSPENDED"
+  },
+  {
+   "name": "N48 CTAB list with the same body twice refused",
+   "pass": true,
+   "note": "INVALID: a body appears twice in the list"
+  },
+  {
+   "name": "N49 Unreadable CTAB list refused",
+   "pass": true,
+   "note": "INVALID: bodies is not valid JSON"
+  },
+  {
+   "name": "N50 A user of Org2 with a laboratory badge is refused",
+   "pass": true,
+   "note": "ACCESS_DENIED: Org2MSP user with role Org2MSP cannot perform this action"
+  },
+  {
+   "name": "T29 A post-dated PASS does not hide a later FAIL",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T30 The consumer is warned when the certifier is suspended",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T31 Recall of a lot reaches its source batch and the other lots of that batch",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N51 Only INSSPA can lift a recall",
+   "pass": true,
+   "note": "ACCESS_DENIED: PackagerMSP user with role PackagerMSP cannot perform this action"
+  },
+  {
+   "name": "N52 A recall cannot be lifted without a reason",
+   "pass": true,
+   "note": "INVALID: reason is required"
+  },
+  {
+   "name": "T32 Lifting one recall keeps an asset withdrawn while another recall is active",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T33 After the lift, the inspected lot needs a new compliant inspection",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N53 The same recall cannot be lifted twice",
+   "pass": true,
+   "note": "EXISTS: recall-lift I55"
+  },
+  {
+   "name": "N54 A user with another role cannot take over an asset",
+   "pass": true,
+   "note": "ACCESS_DENIED: only a colleague with the same organization and role can take over"
+  },
+  {
+   "name": "N55 The colleague cannot approve the takeover",
+   "pass": true,
+   "note": "ACCESS_DENIED: ProducerMSP user with role ProducerMSP cannot perform this action"
+  },
+  {
+   "name": "T34 INSSPA approves a takeover, and the new holder can dispatch",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N56 Packing loss above 10% without a reason refused",
+   "pass": true,
+   "note": "LOSS: 10 kg are missing, more than 10% of the honey used; a reason is required"
+  },
+  {
+   "name": "T35 Explained packing loss is accepted and recorded",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T36 A consumer does not see quantities, the holder does",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "T37 A recall does not read the lots of other batches",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N57 Sample taken before the harvest refused",
+   "pass": true,
+   "note": "DATE_ORDER: samplingDate 2026-06-19 is before harvestDate 2026-06-20"
+  },
+  {
+   "name": "N58 Packaging before the harvest refused",
+   "pass": true,
+   "note": "DATE_ORDER: packagingDate 2026-06-19 is before harvestDate 2026-06-20"
+  },
+  {
+   "name": "N59 Packaging before the laboratory sample refused",
+   "pass": true,
+   "note": "DATE_ORDER: packagingDate 2026-06-21 is before samplingDate 2026-06-22"
+  },
+  {
+   "name": "T38 Harvest, sampling and packaging in the right order accepted",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N60 Sample of a lot taken before its packaging refused",
+   "pass": true,
+   "note": "DATE_ORDER: samplingDate 2026-06-21 is before packagingDate 2026-06-22"
+  },
+  {
+   "name": "N61 PASS without moisture or HMF refused",
+   "pass": true,
+   "note": "INVALID: a PASS needs moisture and HMF, written as numbers"
+  },
+  {
+   "name": "N62 PASS with a measurement written as text refused",
+   "pass": true,
+   "note": "INVALID: a PASS needs moisture and HMF, written as numbers"
+  },
+  {
+   "name": "N63 PASS with too much moisture refused",
+   "pass": true,
+   "note": "LAB_LIMIT: a PASS needs moisture up to 20% and HMF up to 40 mg/kg"
+  },
+  {
+   "name": "N64 PASS with too much HMF refused",
+   "pass": true,
+   "note": "LAB_LIMIT: a PASS needs moisture up to 20% and HMF up to 40 mg/kg"
+  },
+  {
+   "name": "N65 Report fingerprint \"hash\" refused",
+   "pass": true,
+   "note": "INVALID: reportHash must be a SHA-256 fingerprint (64 characters, 0-9 and a-f)"
+  },
+  {
+   "name": "N66 Report fingerprint in capital letters refused",
+   "pass": true,
+   "note": "INVALID: reportHash must be a SHA-256 fingerprint (64 characters, 0-9 and a-f)"
+  },
+  {
+   "name": "N67 HTML code as honey type refused",
+   "pass": true,
+   "note": "INVALID: honeyType must not contain < or >"
+  },
+  {
+   "name": "N68 HTML code as apiary refused",
+   "pass": true,
+   "note": "INVALID: apiaryId must not contain < or >"
+  },
+  {
+   "name": "N69 Empty honey type refused",
+   "pass": true,
+   "note": "INVALID: honeyType is required"
+  },
+  {
+   "name": "T39 PASS exactly at the limits accepted",
+   "pass": true,
+   "note": "ok"
+  },
+  {
+   "name": "N70 Certificate with a wrong fingerprint refused",
+   "pass": true,
+   "note": "INVALID: certHash must be a SHA-256 fingerprint (64 characters, 0-9 and a-f)"
+  },
+  {
+   "name": "T40 A FAIL above the limits, with one measurement, is still recorded",
+   "pass": true,
+   "note": "ok"
+  },
+  {
    "name": "T11 Recall of B1 propagates to lot L1",
    "pass": true,
    "note": "ok"
@@ -351,11 +591,11 @@
    "note": "ok"
   }
  ],
- "pass": 70,
- "total": 70,
- "invocations": 135,
- "stateReads": 338,
- "stateWrites": 174,
- "meanMs": 0.201,
- "p95Ms": 0.34
+ "pass": 118,
+ "total": 118,
+ "invocations": 244,
+ "stateReads": 1052,
+ "stateWrites": 500,
+ "meanMs": 0.131,
+ "p95Ms": 0.417
 }

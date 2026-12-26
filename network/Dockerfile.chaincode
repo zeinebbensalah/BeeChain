@@ -5,4 +5,5 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY lib/beechain.js lib/
 # setup.sh writes the package ID once the contract is installed on the peer
-CMD ["sh","-c","until [ -s /net/ccid-$ORG ]; do sleep 1; done; exec npx fabric-chaincode-node server --chaincode-address 0.0.0.0:9999 --chaincode-id $(cat /net/ccid-$ORG)"]
+# The service uses TLS and only answers a client certificate signed by its organization
+CMD ["sh","-c","until [ -s /net/pub/ccid-$ORG ]; do sleep 1; done; exec npx fabric-chaincode-node server --chaincode-address 0.0.0.0:9999 --chaincode-id $(cat /net/pub/ccid-$ORG) --chaincode-tls-key-file /tls/tls/server.key --chaincode-tls-cert-file /tls/tls/server.crt --chaincode-tls-client-cacert-file /tls/tls/ca.crt"]

@@ -1,8 +1,9 @@
 'use strict';
 const BeeChain = require('../lib/beechain');
 const cc = new BeeChain();
+const h = text => require('crypto').createHash('sha256').update(text).digest('hex'); // fingerprint of a document
 const state = new Map(); let clock = 1783000000 /* 2 July 2026: after certificate C1 starts */, txn = 0; const stats = { reads: 0, writes: 0 };
-const iter = (items) => { let i = 0; return { next: async () => i < items.length ? { value: items[i++], done: false } : { value: undefined, done: true }, close: async () => {} }; };
+const iter = (items) => { let i = 0; stats.reads += items.length; return { next: async () => i < items.length ? { value: items[i++], done: false } : { value: undefined, done: true }, close: async () => {} }; };
 function stub() {
   const id = 'tx' + (++txn); clock += 60;
   return {
@@ -18,16 +19,18 @@ function stub() {
 // role = the job written in the user's Fabric certificate (attribute "beechain.role"), null if there is none
 const ident = (msp, id, role = null) => ({ getMSPID: () => msp, getID: () => id, getAttributeValue: name => (name === 'beechain.role' ? role : null) });
 const U = { prod: ident('ProducerMSP', 'producer1'), prod2: ident('ProducerMSP', 'producer2'), col: ident('CollectionMSP', 'collect1'),
-  lab: ident('LabMSP', 'lab1'), cert: ident('CertBodyMSP', 'certbody1'), certX: ident('CertBodyMSP', 'fakecert'), ctab: ident('CTABMSP', 'ctab'),
+  lab: ident('LabMSP', 'lab1'), lab2: ident('LabMSP', 'lab2'), cert: ident('CertBodyMSP', 'certbody1'), certX: ident('CertBodyMSP', 'fakecert'), ctab: ident('CTABMSP', 'ctab'),
   pack: ident('PackagerMSP', 'packager1'), insp: ident('INSSPAMSP', 'insspa'), cons: ident('RetailerMSP', 'anon') };
-// Users of the two-organisation Fabric test network
+// Users of the Fabric network: Org1 groups the companies, each control body has its own organization
 Object.assign(U, {
   prodOrg1: ident('Org1MSP', 'org1-producer', 'producer'), packOrg1: ident('Org1MSP', 'org1-packager', 'packager'),
-  labOrg2: ident('Org2MSP', 'org2-lab', 'lab'), certOrg2: ident('Org2MSP', 'org2-cert', 'cert'), ctabOrg2: ident('Org2MSP', 'org2-ctab', 'ctab'),
-  noRoleOrg2: ident('Org2MSP', 'org2-norole'), fakeLabOrg1: ident('Org1MSP', 'org1-fakelab', 'lab'),
+  labOrg2: ident('LabMSP', 'org2-lab'), certOrg2: ident('CertBodyMSP', 'org2-cert'), ctabOrg2: ident('CTABMSP', 'org2-ctab'),
+  noRoleOrg2: ident('Org2MSP', 'org2-norole'), fakeLabOrg2: ident('Org2MSP', 'org2-fakelab', 'lab'), fakeLabOrg1: ident('Org1MSP', 'org1-fakelab', 'lab'),
 });
 const results = []; const lat = [];
-async function call(who, fn, ...args) { const ctx = { stub: stub(), clientIdentity: U[who] }; const t = process.hrtime.bigint();
+async function call(who, fn, ...args) {
+  if (fn === 'PackageLot' && args.length === 6) args.push(''); // no packing-loss reason
+  const ctx = { stub: stub(), clientIdentity: U[who] }; const t = process.hrtime.bigint();
   const r = await cc[fn](ctx, ...args.map(a => typeof a === 'number' ? String(a) : a)); lat.push(Number(process.hrtime.bigint() - t) / 1e6); return r; }
 async function expectFail(name, who, code, fn, ...args) {
   try { await call(who, fn, ...args); results.push({ name, pass: false, note: 'no error raised' }); }
@@ -40,9 +43,9 @@ async function expectOk(name, fn) { try { const v = await fn(); results.push({ n
   await expectOk('T1 Producer creates batch B1 (100 kg)', () => call('prod', 'CreateBatch', 'B1', 'AP-07', 'Beja', '2026-06-10', 'thyme', 100, 'manual extraction'));
   await expectOk('T2 Producer dispatches B1 to collection center', () => call('prod', 'DispatchTransfer', 'B1', 'collect1', 100, 'DSP-001'));
   await expectOk('T3 Collection center confirms receipt', () => call('col', 'ConfirmReceipt', 'B1', 100, 'true'));
-  await expectOk('T4 Lab records PASS test', () => call('lab', 'RecordLabTest', 'LT1', 'B1', 'S1', '2026-06-20', JSON.stringify({ moisture: 17.8, HMF: 12, sucrose: 2.1 }), 'PASS', 'a3f9c1'));
+  await expectOk('T4 Lab records PASS test', () => call('lab', 'RecordLabTest', 'LT1', 'B1', 'S1', '2026-06-20', JSON.stringify({ moisture: 17.8, HMF: 12, sucrose: 2.1 }), 'PASS', h('a3f9c1')));
   await expectOk('T5 CTAB publishes approved bodies', () => call('ctab', 'PublishApprovedBodies', 'v2026-1', JSON.stringify([{ id: 'certbody1', scope: ['ORGANIC'], status: 'APPROVED' }]), 'CTAB-LIST-2026'));
-  await expectOk('T6 Approved body issues organic certificate', () => call('cert', 'IssueCertificate', 'C1', 'B1', 'ORGANIC', 'apiary', '2026-06-25', '2027-06-25', 'AUD-77', 'b7e2d0'));
+  await expectOk('T6 Approved body issues organic certificate', () => call('cert', 'IssueCertificate', 'C1', 'B1', 'ORGANIC', 'apiary', '2026-06-25', '2027-06-25', 'AUD-77', h('b7e2d0')));
   await expectOk('T7 Collection center dispatches to packager', () => call('col', 'DispatchTransfer', 'B1', 'packager1', 100, 'DSP-002'));
   await expectOk('T8 Packager confirms receipt', () => call('pack', 'ConfirmReceipt', 'B1', 100, 'true'));
   await expectOk('T9 Packager creates lot L1 (95 kg from 100 kg)', () => call('pack', 'PackageLot', 'L1', JSON.stringify([{ batchId: 'B1', usedKg: 100 }]), '2026-07-02', 95, 'Thyme honey 500g'));
@@ -73,16 +76,16 @@ async function expectOk(name, fn) { try { const v = await fn(); results.push({ n
   'B2',
   'S2',
   '2026-06-21',
-  JSON.stringify({ HMF: 15 }),
+  JSON.stringify({ moisture: 17, HMF: 15 }),
   'PASS',
-  'pass001'
+  h('pass001')
 );
 
-  await expectFail('N5 Mass balance: 80 kg lot from 50 kg input (mixing/dilution)', 'pack', 'MASS_BALANCE', 'PackageLot', 'L2', JSON.stringify([{ batchId: 'B2', usedKg: 50 }]), '2026-07-03', 80, 'x');
-  await expectFail('N6 Over-draw: 60 kg used from 50 kg batch', 'pack', 'INVALID', 'PackageLot', 'L3', JSON.stringify([{ batchId: 'B2', usedKg: 60 }]), '2026-07-03', 50, 'x');
+  await expectFail('N5 Mass balance: 80 kg lot from 50 kg input (mixing/dilution)', 'pack', 'MASS_BALANCE', 'PackageLot', 'L2', JSON.stringify([{ batchId: 'B2', usedKg: 50 }]), '2026-07-02', 80, 'x');
+  await expectFail('N6 Over-draw: 60 kg used from 50 kg batch', 'pack', 'INVALID', 'PackageLot', 'L3', JSON.stringify([{ batchId: 'B2', usedKg: 60 }]), '2026-07-02', 50, 'x');
   await expectFail('N7 Wrong receiver cannot confirm receipt', 'col', 'ACCESS_DENIED', 'ConfirmReceipt', 'B2', 50, 'true');
-  await call('lab', 'RecordLabTest', 'LT2FAIL', 'B2', 'S2', '2026-06-22', JSON.stringify({ HMF: 90 }), 'FAIL', 'ff00');
-  await expectFail('N8 Batch that failed lab test cannot be packaged', 'pack', 'BLOCKED', 'PackageLot', 'L4', JSON.stringify([{ batchId: 'B2', usedKg: 10 }]), '2026-07-03', 10, 'x');
+  await call('lab', 'RecordLabTest', 'LT2FAIL', 'B2', 'S2', '2026-06-22', JSON.stringify({ moisture: 17, HMF: 90 }), 'FAIL', h('ff00'));
+  await expectFail('N8 Batch that failed lab test cannot be packaged', 'pack', 'BLOCKED', 'PackageLot', 'L4', JSON.stringify([{ batchId: 'B2', usedKg: 10 }]), '2026-07-02', 10, 'x');
 
 // Additional security scenarios
 
@@ -92,7 +95,7 @@ await call('prod', 'DispatchTransfer', 'B3', 'packager1', 20, 'DSP-004');
 await call('pack', 'ConfirmReceipt', 'B3', 20, 'true');
 
 await call('lab', 'RecordLabTest', 'LT3', 'B3', 'S3', '2026-06-23',
-  JSON.stringify({ HMF: 15 }), 'PASS', 'pass003');
+  JSON.stringify({ moisture: 17, HMF: 15 }), 'PASS', h('pass003'));
 
 await expectFail(
   'N9 Duplicate batch input rejected',
@@ -104,7 +107,7 @@ await expectFail(
     { batchId: 'B3', usedKg: 5 },
     { batchId: 'B3', usedKg: 5 }
   ]),
-  '2026-07-04',
+  '2026-07-02',
   10,
   'x'
 );
@@ -121,7 +124,7 @@ await expectFail(
   'PackageLot',
   'L6',
   JSON.stringify([{ batchId: 'B4', usedKg: 10 }]),
-  '2026-07-04',
+  '2026-07-02',
   10,
   'x'
 );
@@ -191,14 +194,15 @@ await expectOk(
 
   // Trust verdict: each test gets its own certified lot, so only one thing is wrong at a time
   const verify = (id) => call('cons', 'VerifyProduct', id);
-  const labTest = (testId, assetId, status) => call('lab', 'RecordLabTest', testId, assetId, 'S-' + testId, '2026-07-02', '{}', status, 'hash');
+  const RESULTS = '{"moisture":17.8,"HMF":12}';
+  const labTest = (testId, assetId, status) => call('lab', 'RecordLabTest', testId, assetId, 'S-' + testId, '2026-07-02', RESULTS, status, h('hash-' + testId));
   const inspect = (inspId, assetId, compliant, recall) => call('insp', 'RecordInspection', inspId, assetId, 'findings', compliant, recall);
   async function makeLot(batchId, lotId, certStart = '2026-06-25', certEnd = '2027-06-25') {
     await call('prod', 'CreateBatch', batchId, 'AP-20', 'Beja', '2026-06-15', 'thyme', 10, 'x');
     await call('prod', 'DispatchTransfer', batchId, 'packager1', 10, 'DSP-' + batchId);
     await call('pack', 'ConfirmReceipt', batchId, 10, 'true');
     await labTest('LT-' + batchId, batchId, 'PASS');
-    await call('cert', 'IssueCertificate', 'C-' + batchId, batchId, 'ORGANIC', 'apiary', certStart, certEnd, 'AUD', 'hash');
+    await call('cert', 'IssueCertificate', 'C-' + batchId, batchId, 'ORGANIC', 'apiary', certStart, certEnd, 'AUD', h('hash'));
     await call('pack', 'PackageLot', lotId, JSON.stringify([{ batchId, usedKg: 10 }]), '2026-07-02', 10, 'x');
   }
 
@@ -212,12 +216,14 @@ await expectOk(
     const r = await verify('L17');
     return r.trusted === false && r.flags.labPassed === false;
   });
-  await expectOk('T18 Lab FAIL on the lot removes trust, later PASS restores it', async () => {
+  await expectOk('T18 Lab FAIL on the lot removes trust, PASS from two laboratories restores it', async () => {
     await makeLot('B18', 'L18');
     await labTest('LT18-FAIL', 'L18', 'FAIL');
     const failed = await verify('L18');
     await labTest('LT18-PASS', 'L18', 'PASS');
-    return failed.trusted === false && failed.flags.labPassed === false && (await verify('L18')).trusted === true;
+    const once = await verify('L18');
+    await call('lab2', 'RecordLabTest', 'LT18-PASS2', 'L18', 'S', '2026-07-02', RESULTS, 'PASS', h('hash-LT18-PASS2'));
+    return failed.trusted === false && failed.flags.labPassed === false && once.trusted === false && (await verify('L18')).trusted === true;
   });
   await expectOk('T19 Non-compliant inspection removes trust, later compliant one restores it', async () => {
     await makeLot('B19', 'L19');
@@ -232,9 +238,9 @@ await expectOk(
     return r.trusted === false && r.flags.validCertificate === false;
   });
   await expectOk('T21 Recall reaches a lot with an Arabic ID', async () => {
-    await makeLot('B21', 'ÃƒËœÃ‚Â¹ÃƒËœÃ‚Â³Ãƒâ„¢Ã¢â‚¬Å¾1');
+    await makeLot('B21', 'عسل1');
     await inspect('I21', 'B21', 'false', 'true');
-    return (await verify('ÃƒËœÃ‚Â¹ÃƒËœÃ‚Â³Ãƒâ„¢Ã¢â‚¬Å¾1')).status === 'WITHDRAWN';
+    return (await verify('عسل1')).status === 'WITHDRAWN';
   });
 
   // ---- IDs, quantities and dates ----
@@ -243,7 +249,7 @@ await expectOk(
   const packageLot = (lotId, batchId, kg) =>
     ['PackageLot', lotId, JSON.stringify([{ batchId, usedKg: kg }]), '2026-07-02', kg, 'x'];
   const certify = (certId, assetId, expiry = '2027-06-25') =>
-    ['IssueCertificate', certId, assetId, 'ORGANIC', 'apiary', '2026-06-25', expiry, 'AUD', 'hash'];
+    ['IssueCertificate', certId, assetId, 'ORGANIC', 'apiary', '2026-06-25', expiry, 'AUD', h('hash')];
   const publish = (version, status) => call('ctab', 'PublishApprovedBodies', version,
     JSON.stringify([{ id: 'certbody1', scope: ['ORGANIC'], status }]), 'CTAB-LIST-2026');
   // A batch held by the packager, not tested yet
@@ -425,9 +431,9 @@ await expectOk(
       'X5-BATCH',
       'S-X5',
       '2026-06-20',
-      JSON.stringify({ HMF: 15 }),
+      JSON.stringify({ moisture: 17, HMF: 15 }),
       'PASS',
-      'hash-X5'
+      h('hash-X5')
     );
 
     const beforeWrites = stats.writes;
@@ -446,7 +452,7 @@ await expectOk(
         '2026-06-25',
         '2026-06-24',
         'AUD-X5',
-        'hash-X5'
+        h('hash-X5')
       );
     } catch (e) {
       error = e.message;
@@ -508,9 +514,9 @@ await expectOk(
       'X7-BATCH',
       'S-X7',
       '2026-06-20',
-      JSON.stringify({ HMF: 12 }),
+      JSON.stringify({ moisture: 17, HMF: 12 }),
       'PASS',
-      'hash-original'
+      h('hash-original')
     );
 
     const key = '\u0000ev\u0000X7-BATCH\u0000labtest\u0000X7-LAB\u0000';
@@ -527,9 +533,9 @@ await expectOk(
         'X7-BATCH',
         'S-X7-ALTERED',
         '2026-06-21',
-        JSON.stringify({ HMF: 99 }),
+        JSON.stringify({ moisture: 17, HMF: 99 }),
         'FAIL',
-        'hash-altered'
+        h('hash-altered')
       );
     } catch (e) {
       error = e.message;
@@ -567,9 +573,9 @@ await expectOk(
       'X8-BATCH',
       'S-X8',
       '2026-06-20',
-      JSON.stringify({ HMF: 12 }),
+      JSON.stringify({ moisture: 17, HMF: 12 }),
       'PASS',
-      'hash-x8'
+      h('hash-x8')
     );
 
     const first = await call(
@@ -582,7 +588,7 @@ await expectOk(
       '2026-06-25',
       '2027-06-25',
       'AUD-X8',
-      'hash-cert-x8'
+      h('hash-cert-x8')
     );
 
     const key = '\u0000ev\u0000X8-BATCH\u0000cert\u0000X8-CERT\u0000';
@@ -651,7 +657,7 @@ await expectFail('N23 Unreadable certificate expiry rejected', 'cert', 'INVALID'
     await labTest('LT34', 'B34', 'PASS');
     await call('pack', ...packageLot('L34a', 'B34', 0.1));
     await call('pack', ...packageLot('L34b', 'B34', 0.2));
-    const { asset } = await call('cons', 'GetProvenance', 'B34');
+    const { asset } = await call('pack', 'GetProvenance', 'B34');
     return asset.remainingKg === 0 && asset.status === 'PACKAGED';
   });
   await expectOk('T23 New PASS keeps a fully packaged batch PACKAGED', async () => {
@@ -694,7 +700,7 @@ await expectFail('N23 Unreadable certificate expiry rejected', 'cert', 'INVALID'
 
   // ---- Roles on the two-organisation network ----
   const bodies = JSON.stringify([{ id: 'org2-cert', scope: ['ORGANIC'], status: 'APPROVED' }]);
-  const testAs = (testId) => ['RecordLabTest', testId, 'B40', 'S40', '2026-07-02', '{}', 'PASS', 'hash'];
+  const testAs = (testId) => ['RecordLabTest', testId, 'B40', 'S40', '2026-07-02', RESULTS, 'PASS', h('hash-' + testId)];
   await expectOk('T27 Full flow works when each user has the right role', async () => {
     await call('prodOrg1', ...createBatch('B40'));
     await call('prodOrg1', 'DispatchTransfer', 'B40', 'org1-packager', 10, 'DSP-40');
@@ -712,6 +718,158 @@ await expectFail('N23 Unreadable certificate expiry rejected', 'cert', 'INVALID'
   await expectFail('N34 Org1 user cannot claim to be a laboratory', 'fakeLabOrg1', 'ACCESS_DENIED', ...testAs('LT44'));
   await expectFail('N35 Producer cannot package a lot', 'prodOrg1', 'ACCESS_DENIED', ...packageLot('L41', 'B40', 1));
 
+  // Audit fixes from the blind audit comparison (Opus, run 2)
+  await call('prod', 'CreateBatch', 'BX1', 'AP-40', 'Beja', '2026-06-15', 'thyme', 10, 'x');
+  await call('prod', 'DispatchTransfer', 'BX1', 'packager1', 10, 'DSP-BX1');
+  await call('pack', 'ConfirmReceipt', 'BX1', 10, 'true');
+  await labTest('LT-BX1', 'BX1', 'PASS');
+  await expectFail('N36 Batch ID sent as a list is refused (["B"] and "B" build one key)', 'pack', 'INVALID',
+    'PackageLot', 'LX2', JSON.stringify([{ batchId: ['BX1'], usedKg: 5 }]), '2026-07-02', 5, 'x');
+  await expectFail('N37 Recall flag must be true or false ("TRUE" is not silently false)', 'insp', 'INVALID',
+    'RecordInspection', 'IX1', 'BX1', 'findings', 'false', 'TRUE');
+  await expectFail('N38 Compliance flag must be true or false ("yes" is refused)', 'insp', 'INVALID',
+    'RecordInspection', 'IX2', 'BX1', 'findings', 'yes', 'false');
+  await call('insp', 'RecordInspection', 'IX3', 'BX1', 'recall test', 'false', 'true');
+  await expectFail('N39 Withdrawn batch cannot be certified', 'cert', 'BLOCKED', ...certify('CX1', 'BX1'));
+
+  // ---- Remaining risks, now corrected ----
+  const lab2Test = (testId, assetId, status) => call('lab2', 'RecordLabTest', testId, assetId, 'S-' + testId, '2026-07-02', RESULTS, status, h('hash-' + testId));
+  await publish('v2026-5', 'APPROVED');
+  await batchAtPackager('B50');
+  await labTest('LT50-FAIL', 'B50', 'FAIL');
+  await labTest('LT50-A', 'B50', 'PASS');
+  await expectFail('N40 After a FAIL, one laboratory alone cannot make a batch certifiable', 'cert', 'BLOCKED', ...certify('C50', 'B50'));
+  await expectFail('N41 After a FAIL, one laboratory alone cannot make a batch packageable', 'pack', 'BLOCKED', ...packageLot('L50', 'B50', 10));
+  await expectOk('T28 A second laboratory confirms the PASS: the batch can be used again', async () => {
+    await labTest('LT50-A2', 'B50', 'PASS'); // the same laboratory twice is still one laboratory
+    const before = (await call('lab', 'GetProvenance', 'B50')).asset.status;
+    await lab2Test('LT50-B', 'B50', 'PASS');
+    return before === 'FAILED_TEST' && (await call('lab', 'GetProvenance', 'B50')).asset.status === 'TESTED';
+  });
+  let labCalls = 0;
+  const labCall = (results, hash, date = '2026-07-02') => ['RecordLabTest', 'LT51-' + (++labCalls), 'B50', 'S', date, results, 'PASS', hash];
+  await expectFail('N42 Empty laboratory result refused', 'lab', 'INVALID', ...labCall('{}', h('h51')));
+  await expectFail('N43 Laboratory result with an empty value refused', 'lab', 'INVALID', ...labCall('{"HMF":""}', h('h51')));
+  await expectFail('N44 Laboratory report used twice refused', 'lab', 'EXISTS: this laboratory report', ...labCall(RESULTS, h('hash-LT50-A')));
+  await expectFail('N45 Sampling date in the future refused', 'lab', 'INVALID', ...labCall(RESULTS, h('h51'), '2026-08-01'));
+  await expectFail('N46 Harvest date in the future refused', 'prod', 'INVALID', ...createBatch('B52', { date: '2030-01-01' }));
+  const publishList = list => ['PublishApprovedBodies', 'v-bad', typeof list === 'string' ? list : JSON.stringify(list), 'CTAB'];
+  await expectFail('N47 CTAB list with an unknown status refused', 'ctab', 'INVALID', ...publishList([{ id: 'x', scope: ['ORGANIC'], status: 'OK' }]));
+  await expectFail('N48 CTAB list with the same body twice refused', 'ctab', 'INVALID',
+    ...publishList([{ id: 'x', scope: ['ORGANIC'], status: 'APPROVED' }, { id: 'x', scope: ['ORGANIC'], status: 'SUSPENDED' }]));
+  await expectFail('N49 Unreadable CTAB list refused', 'ctab', 'INVALID', ...publishList('not json'));
+  await expectFail('N50 A user of Org2 with a laboratory badge is refused', 'fakeLabOrg2', 'ACCESS_DENIED', ...labCall(RESULTS, h('h51')));
+
+  await publish('v2026-5b', 'APPROVED');
+  await expectOk('T29 A post-dated PASS does not hide a later FAIL', async () => {
+    await makeLot('B53', 'L53');
+    clock += 1e6; await labTest('LT53-LATE', 'B53', 'PASS'); // the sender's clock is 11 days ahead
+    clock -= 1e6; await labTest('LT53-FAIL', 'B53', 'FAIL');
+    return (await verify('L53')).trusted === false;
+  });
+  await expectOk('T30 The consumer is warned when the certifier is suspended', async () => {
+    await makeLot('B54', 'L54');
+    const before = await verify('L54');
+    await publish('v2026-6', 'SUSPENDED');
+    const after = await verify('L54');
+    await publish('v2026-7', 'APPROVED');
+    return before.warnings.length === 0 && after.warnings.length === 1 && after.trusted === true;
+  });
+
+  // Two lots from one batch, and a lot from another batch
+  await batchAtPackager('B55');
+  await labTest('LT55', 'B55', 'PASS');
+  await call('cert', ...certify('C55', 'B55'));
+  await call('pack', ...packageLot('L55a', 'B55', 4));
+  await call('pack', ...packageLot('L55b', 'B55', 4));
+  const statusOf = async id => (await verify(id)).status;
+  await expectOk('T31 Recall of a lot reaches its source batch and the other lots of that batch', async () => {
+    await inspect('I55', 'L55a', 'false', 'true');
+    return await statusOf('B55') === 'WITHDRAWN' && await statusOf('L55b') === 'WITHDRAWN' && await statusOf('L54') !== 'WITHDRAWN';
+  });
+  await expectFail('N51 Only INSSPA can lift a recall', 'pack', 'ACCESS_DENIED', 'LiftRecall', 'L55a', 'I55', 'mistake');
+  await expectFail('N52 A recall cannot be lifted without a reason', 'insp', 'INVALID', 'LiftRecall', 'L55a', 'I55', ' ');
+  await expectOk('T32 Lifting one recall keeps an asset withdrawn while another recall is active', async () => {
+    await inspect('I55-2', 'B55', 'true', 'true');
+    await call('insp', 'LiftRecall', 'L55a', 'I55', 'wrong lot number');
+    const still = await statusOf('L55b');
+    await call('insp', 'LiftRecall', 'B55', 'I55-2', 'wrong batch number');
+    return still === 'WITHDRAWN' && await statusOf('L55b') === 'PACKAGED' && await statusOf('B55') === 'TESTED';
+  });
+  await expectOk('T33 After the lift, the inspected lot needs a new compliant inspection', async () => {
+    const other = (await verify('L55b')).trusted, before = (await verify('L55a')).trusted;
+    await inspect('I55-3', 'L55a', 'true', 'false');
+    return other === true && before === false && (await verify('L55a')).trusted === true;
+  });
+  await expectFail('N53 The same recall cannot be lifted twice', 'insp', 'EXISTS', 'LiftRecall', 'L55a', 'I55', 'again');
+
+  await call('prod', ...createBatch('B56'));
+  await expectFail('N54 A user with another role cannot take over an asset', 'pack', 'ACCESS_DENIED', 'RequestTakeover', 'B56', 'I want it');
+  await call('prod2', 'RequestTakeover', 'B56', 'producer1 has left');
+  await expectFail('N55 The colleague cannot approve the takeover', 'prod2', 'ACCESS_DENIED', 'DecideTakeover', 'B56', 'producer2', 'true');
+  await expectOk('T34 INSSPA approves a takeover, and the new holder can dispatch', async () => {
+    const waiting = (await call('insp', 'GetProvenance', 'B56')).asset.owner;
+    await call('insp', 'DecideTakeover', 'B56', 'producer2', 'true');
+    const a = await call('prod2', 'DispatchTransfer', 'B56', 'packager1', 10, 'DSP-56');
+    return waiting === 'producer1' && a.owner === 'producer2';
+  });
+
+  await batchAtPackager('B57', 100);
+  await labTest('LT57', 'B57', 'PASS');
+  const lossy = (lotId, ...reason) => ['PackageLot', lotId, JSON.stringify([{ batchId: 'B57', usedKg: 50 }]), '2026-07-02', 40, 'x', ...reason];
+  await expectFail('N56 Packing loss above 10% without a reason refused', 'pack', 'LOSS', ...lossy('L57'));
+  await expectOk('T35 Explained packing loss is accepted and recorded', async () => {
+    const l = await call('pack', ...lossy('L57', 'broken drum'));
+    return l.lossKg === 10 && l.lossReason === 'broken drum';
+  });
+  await expectOk('T36 A consumer does not see quantities, the holder does', async () => {
+    const c = JSON.stringify([await call('cons', 'GetProvenance', 'L57'), await verify('L57')]), h = await call('pack', 'GetProvenance', 'L57');
+    return !/Kg|dispatchRef|"details"/.test(c) && /thyme/.test(c) && h.asset.packagedKg === 40 && h.batches[0].asset.quantityKg === 100;
+  });
+  await expectOk('T37 A recall does not read the lots of other batches', async () => {
+    const cost = async id => { const b = stats.reads; await inspect('I-' + id, id, 'false', 'true'); return stats.reads - b; };
+    await batchAtPackager('B58'); await batchAtPackager('B59');
+    const before = await cost('B58');
+    for (let i = 0; i < 20; i++) await call('pack', ...packageLot('L57-' + i, 'B57', 1));
+    return await cost('B59') === before;
+  });
+
+  // The dates must follow the life of the honey: harvest, sampling, packaging
+  const sampled = (id, assetId, date) => ['RecordLabTest', id, assetId, 'S', date, RESULTS, 'PASS', h('hash-' + id)];
+  const packed = (date, lotId = 'L60') => ['PackageLot', lotId, JSON.stringify([{ batchId: 'B60', usedKg: 2 }]), date, 2, 'x'];
+  await call('prod', 'CreateBatch', 'B60', 'AP', 'Beja', '2026-06-20', 'thyme', 10, 'x');
+  await expectFail('N57 Sample taken before the harvest refused', 'lab', 'DATE_ORDER', ...sampled('LT60x', 'B60', '2026-06-19'));
+  await call('lab', ...sampled('LT60', 'B60', '2026-06-22'));
+  await call('prod', 'DispatchTransfer', 'B60', 'packager1', 10, 'D'); await call('pack', 'ConfirmReceipt', 'B60', 10, 'true');
+  await expectFail('N58 Packaging before the harvest refused', 'pack', 'DATE_ORDER', ...packed('2026-06-19', 'L60x'));
+  await expectFail('N59 Packaging before the laboratory sample refused', 'pack', 'DATE_ORDER', ...packed('2026-06-21', 'L60y'));
+  await expectOk('T38 Harvest, sampling and packaging in the right order accepted', async () => {
+    await call('lab', ...sampled('LT61', 'B60', '2026-06-25')); // a later retest does not block an earlier packaging date
+    return (await call('pack', ...packed('2026-06-22'))).packagingDate === '2026-06-22';
+  });
+  await expectFail('N60 Sample of a lot taken before its packaging refused', 'lab', 'DATE_ORDER', ...sampled('LT62', 'L60', '2026-06-21'));
+
+  // Only a real laboratory result can be a PASS, and descriptions cannot hold HTML code
+  await call('prod', 'CreateBatch', 'B70', 'AP', 'Beja', '2026-06-20', 'thyme', 10, 'x');
+  const result = (id, data, status = 'PASS', hash = h(id)) => ['RecordLabTest', id, 'B70', 'S', '2026-06-22', JSON.stringify(data), status, hash];
+  let made = 0; const typed = (type, apiary = 'AP') => ['CreateBatch', 'B71-' + (++made), apiary, 'Beja', '2026-06-20', type, 10, 'x'];
+  const NUMBERS = 'INVALID: a PASS needs moisture and HMF', PRINT = 'INVALID: reportHash must be', PLAIN = name => `INVALID: ${name} must not contain`;
+  await expectFail('N61 PASS without moisture or HMF refused', 'lab', NUMBERS, ...result('LT170', { note: 1 }));
+  await expectFail('N62 PASS with a measurement written as text refused', 'lab', NUMBERS, ...result('LT171', { moisture: 'good', HMF: 12 }));
+  await expectFail('N63 PASS with too much moisture refused', 'lab', 'LAB_LIMIT', ...result('LT172', { moisture: 20.1, HMF: 12 }));
+  await expectFail('N64 PASS with too much HMF refused', 'lab', 'LAB_LIMIT', ...result('LT173', { moisture: 17, HMF: 40.1 }));
+  await expectFail('N65 Report fingerprint "hash" refused', 'lab', PRINT, ...result('LT174', { moisture: 17, HMF: 12 }, 'PASS', 'hash'));
+  await expectFail('N66 Report fingerprint in capital letters refused', 'lab', PRINT, ...result('LT175', { moisture: 17, HMF: 12 }, 'PASS', h('LT175').toUpperCase()));
+  await expectFail('N67 HTML code as honey type refused', 'prod', PLAIN('honeyType'), ...typed('<b>hello</b>'));
+  await expectFail('N68 HTML code as apiary refused', 'prod', PLAIN('apiaryId'), ...typed('thyme', '<b>AP</b>'));
+  await expectFail('N69 Empty honey type refused', 'prod', 'INVALID: honeyType is required', ...typed(' '));
+  await expectOk('T39 PASS exactly at the limits accepted', () => call('lab', ...result('LT71', { moisture: 20, HMF: 40 })));
+  await expectFail('N70 Certificate with a wrong fingerprint refused', 'cert', 'INVALID: certHash', 'IssueCertificate', 'C70', 'B70', 'ORGANIC', 'apiary', '2026-06-25', '2027-06-25', 'AUD', 'hash');
+  await expectOk('T40 A FAIL above the limits, with one measurement, is still recorded', async () => {
+    await call('lab', ...result('LT72', { HMF: 90 }, 'FAIL'));
+    return (await call('insp', 'GetProvenance', 'B70')).asset.status === 'FAILED_TEST';
+  });
+
   // recall propagation
   await call('insp', 'RecordInspection', 'I1', 'B1', 'adulteration suspected', 'false', 'true');
   await expectOk('T11 Recall of B1 propagates to lot L1', async () => (await call('cons', 'VerifyProduct', 'L1')).status === 'WITHDRAWN');
@@ -720,7 +878,7 @@ await expectFail('N23 Unreadable certificate expiry rejected', 'cert', 'INVALID'
   const sorted = [...lat].sort((a, b) => a - b);
   const out = { results, pass, total: results.length, invocations: lat.length, stateReads: stats.reads, stateWrites: stats.writes,
     meanMs: +(lat.reduce((a, b) => a + b, 0) / lat.length).toFixed(3), p95Ms: +sorted[Math.floor(sorted.length * 0.95)].toFixed(3) };
-  require('fs').writeFileSync('test-results.json', JSON.stringify(out, null, 1));
+  require('fs').writeFileSync(require('path').join(__dirname, 'results', 'test-results.json'), JSON.stringify(out, null, 1));
   results.forEach(r => console.log((r.pass ? 'PASS ' : 'FAIL ') + r.name + (r.pass ? '' : ' -> ' + r.note)));
   console.log(`\n${pass}/${results.length} passed; ${lat.length} invocations; reads ${stats.reads} writes ${stats.writes}; mean ${out.meanMs}ms p95 ${out.p95Ms}ms`);
 })();

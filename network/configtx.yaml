@@ -2,7 +2,7 @@ Organizations:
   - &Orderer
     Name: OrdererMSP
     ID: OrdererMSP
-    MSPDir: /net/orderer/msp
+    MSPDir: /net/pub/orderer/msp
     OrdererEndpoints: [ "orderer1:7050", "orderer2:7050", "orderer3:7050" ]
     Policies: &OrdererPolicies
       Readers: { Type: Signature, Rule: "OR('OrdererMSP.member')" }
@@ -11,7 +11,7 @@ Organizations:
   - &Org1
     Name: Org1MSP
     ID: Org1MSP
-    MSPDir: /net/org1/msp
+    MSPDir: /net/pub/org1/msp
     AnchorPeers: [ { Host: peer-org1, Port: 7051 } ]
     Policies:
       Readers: { Type: Signature, Rule: "OR('Org1MSP.member')" }
@@ -21,13 +21,46 @@ Organizations:
   - &Org2
     Name: Org2MSP
     ID: Org2MSP
-    MSPDir: /net/org2/msp
+    MSPDir: /net/pub/org2/msp
     AnchorPeers: [ { Host: peer-org2, Port: 7051 } ]
     Policies:
       Readers: { Type: Signature, Rule: "OR('Org2MSP.member')" }
       Writers: { Type: Signature, Rule: "OR('Org2MSP.admin','Org2MSP.client')" }
       Admins:  { Type: Signature, Rule: "OR('Org2MSP.admin')" }
       Endorsement: { Type: Signature, Rule: "OR('Org2MSP.peer')" }
+  # The control bodies: users only, no peer. They connect through the peer of Org2.
+  - &lab
+    Name: LabMSP
+    ID: LabMSP
+    MSPDir: /net/pub/lab/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('LabMSP.member')" }
+      Writers: { Type: Signature, Rule: "OR('LabMSP.admin','LabMSP.client')" }
+      Admins:  { Type: Signature, Rule: "OR('LabMSP.admin')" }
+  - &cert
+    Name: CertBodyMSP
+    ID: CertBodyMSP
+    MSPDir: /net/pub/cert/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('CertBodyMSP.member')" }
+      Writers: { Type: Signature, Rule: "OR('CertBodyMSP.admin','CertBodyMSP.client')" }
+      Admins:  { Type: Signature, Rule: "OR('CertBodyMSP.admin')" }
+  - &ctab
+    Name: CTABMSP
+    ID: CTABMSP
+    MSPDir: /net/pub/ctab/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('CTABMSP.member')" }
+      Writers: { Type: Signature, Rule: "OR('CTABMSP.admin','CTABMSP.client')" }
+      Admins:  { Type: Signature, Rule: "OR('CTABMSP.admin')" }
+  - &insspa
+    Name: INSSPAMSP
+    ID: INSSPAMSP
+    MSPDir: /net/pub/insspa/msp
+    Policies:
+      Readers: { Type: Signature, Rule: "OR('INSSPAMSP.member')" }
+      Writers: { Type: Signature, Rule: "OR('INSSPAMSP.admin','INSSPAMSP.client')" }
+      Admins:  { Type: Signature, Rule: "OR('INSSPAMSP.admin')" }
 
 Profiles:
   BeeChain:
@@ -43,19 +76,19 @@ Profiles:
       BatchSize: { MaxMessageCount: 50, AbsoluteMaxBytes: 10 MB, PreferredMaxBytes: 2 MB }
       EtcdRaft:
         Consenters:
-          - { Host: orderer1, Port: 7050, ClientTLSCert: /net/orderer/orderer1/tls/server.crt, ServerTLSCert: /net/orderer/orderer1/tls/server.crt }
-          - { Host: orderer2, Port: 7050, ClientTLSCert: /net/orderer/orderer2/tls/server.crt, ServerTLSCert: /net/orderer/orderer2/tls/server.crt }
-          - { Host: orderer3, Port: 7050, ClientTLSCert: /net/orderer/orderer3/tls/server.crt, ServerTLSCert: /net/orderer/orderer3/tls/server.crt }
+          - { Host: orderer1, Port: 7050, ClientTLSCert: /net/pub/orderer/orderer1.crt, ServerTLSCert: /net/pub/orderer/orderer1.crt }
+          - { Host: orderer2, Port: 7050, ClientTLSCert: /net/pub/orderer/orderer2.crt, ServerTLSCert: /net/pub/orderer/orderer2.crt }
+          - { Host: orderer3, Port: 7050, ClientTLSCert: /net/pub/orderer/orderer3.crt, ServerTLSCert: /net/pub/orderer/orderer3.crt }
       Organizations: [ *Orderer ]
       Policies:
         <<: *Meta
         BlockValidation: { Type: ImplicitMeta, Rule: "ANY Writers" }
       Capabilities: { V2_0: true }
     Application:
-      Organizations: [ *Org1, *Org2 ]
+      Organizations: [ *Org1, *Org2, *lab, *cert, *ctab, *insspa ]
       Policies:
         <<: *Meta
-        LifecycleEndorsement: { Type: ImplicitMeta, Rule: "MAJORITY Endorsement" }
-        # Majority of 2 organizations = both must approve every transaction
-        Endorsement: { Type: ImplicitMeta, Rule: "MAJORITY Endorsement" }
+        LifecycleEndorsement: { Type: Signature, Rule: "AND('Org1MSP.peer','Org2MSP.peer')" }
+        # The peers of both Org1 and Org2 must approve every transaction
+        Endorsement: { Type: Signature, Rule: "AND('Org1MSP.peer','Org2MSP.peer')" }
       Capabilities: { V2_5: true }
