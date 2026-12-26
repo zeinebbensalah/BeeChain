@@ -22,6 +22,8 @@ BeeChain follows honey from the beekeeper to the consumer. Each participant reco
 3. Click **Load demo scenario**. Lot `L1` is verified.
 4. Choose **INSSPA**, select batch `B1`, set **Recall?** to yes and submit. Lot `L1` is no longer verified.
 
+![After the recall, lot L1 is not verified](docs/demo-recalled.png)
+
 The demo runs the real smart contract, on a ledger simulated in the browser.
 
 ## Run the tests
@@ -84,6 +86,7 @@ We audited our own project in several steps: the smart contract, the network, an
 | `network/` | The Fabric network, in Docker |
 | `test/` | All the tests and their results |
 | `report/` | The project report and the audit report (Word and PDF) |
+| `docs/` | The pictures of this page |
 | `AUDIT-COMPARISON.md` | Summary of the audits and corrections |
 
 ## Limits
